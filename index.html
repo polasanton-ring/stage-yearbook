@@ -1,0 +1,220 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="theme-color" content="#121110">
+  <meta name="description" content="用照片、票根和日历记下看过的演唱会与音乐剧。">
+  <title>演出年鉴</title>
+  <link rel="stylesheet" href="yearbook-v6.css?v=9">
+  <script src="yearbook-v6.js?v=9" defer></script>
+</head>
+<body>
+  <main class="yearbook" aria-label="演出年鉴">
+    <header class="profile" aria-label="个人资料">
+      <span class="folder-tab">PERSONAL ARCHIVE</span>
+      <div class="cover-sheet">
+        <p class="cover-index">MUSICALS / CONCERTS / LIVE PERFORMANCES</p>
+        <div class="cover-vellum" aria-hidden="true"></div>
+        <h1 class="cover-title"><span>Yearbook</span><time id="profile-year">2026</time></h1>
+        <p class="cover-caption">An archive of nights worth remembering.</p>
+      </div>
+      <div class="cover-lace" aria-hidden="true"></div>
+      <div class="profile-identity">
+        <label class="avatar-picker" for="avatar-file">
+          <span class="avatar"><span id="avatar-plus" aria-hidden="true">＋</span><img id="avatar-image" alt="" hidden></span>
+          <span class="avatar-edit" id="avatar-edit" aria-hidden="true" hidden>＋</span>
+          <span class="sr-only" id="avatar-label">上传头像</span>
+        </label>
+        <input id="avatar-file" class="file-input" type="file" accept="image/*" aria-labelledby="avatar-label">
+        <div class="profile-signature"><label for="nickname">Collected by</label><input class="nickname" id="nickname" type="text" placeholder="输入昵称" aria-label="昵称" autocomplete="nickname" maxlength="80"></div>
+      </div>
+    </header>
+    <p class="field-error profile-error" id="avatar-error" role="status" hidden></p>
+    <p id="storage-alert" class="storage-alert" role="status" hidden>浏览器暂时无法保存更改。当前页面仍可继续编辑。</p>
+
+    <details class="palette-panel" id="palette-panel" hidden>
+      <summary><span>配色</span><span class="palette-pair" aria-hidden="true"></span></summary>
+      <div class="palette-content">
+        <div class="palette-presets" role="group" aria-label="预设配色">
+          <button type="button" data-palette-paper="#f4f2eb" data-palette-background="#121110" aria-pressed="true"><span class="palette-pair" aria-hidden="true"></span>暖白</button>
+          <button type="button" data-palette-paper="#82a8c0" data-palette-background="#17252e" aria-pressed="false"><span class="palette-pair" aria-hidden="true"></span>雾蓝</button>
+          <button type="button" data-palette-paper="#c896a0" data-palette-background="#32252a" aria-pressed="false"><span class="palette-pair" aria-hidden="true"></span>灰粉</button>
+          <button type="button" data-palette-paper="#95a883" data-palette-background="#202b24" aria-pressed="false"><span class="palette-pair" aria-hidden="true"></span>鼠尾草</button>
+        </div>
+        <div class="palette-custom" role="group" aria-label="自定义配色">
+          <label for="palette-paper">纸张色调 <input id="palette-paper" type="color" value="#f4f2eb"></label>
+          <label for="palette-background">背景颜色 <input id="palette-background" type="color" value="#121110"></label>
+        </div>
+        <p class="palette-note">配色保存在当前浏览器。选择「暖白」可恢复原配色。</p>
+      </div>
+    </details>
+
+    <div class="features">
+      <section class="module media-summary" aria-labelledby="summary-title">
+        <h2 class="section-script" id="summary-title" lang="en">Memories</h2>
+        <div class="review-grid">
+        <section class="media-concert" aria-labelledby="concert-title">
+          <p class="module-index media-index">01 / CONCERTS</p>
+          <h3 id="concert-title">演唱会</h3>
+          <div class="concert-player" id="concert-player">
+            <div class="concert-screen">
+              <img id="cover-image" alt="演唱会封面" hidden>
+              <video id="concert-video" controls playsinline preload="metadata" aria-label="演唱会视频" hidden></video>
+              <label class="video-prompt" id="video-prompt" for="concert-video-file"><span class="play-symbol" aria-hidden="true"></span>添加演唱会视频</label>
+            </div>
+            <div class="concert-controls" id="concert-controls" role="group" aria-label="演唱会视频控制" hidden>
+              <input class="concert-seek" id="concert-seek" type="range" min="0" max="1" value="0" step="0.1" aria-label="播放进度" disabled>
+              <div class="concert-control-row">
+                <button class="player-button" id="concert-play" type="button" aria-label="播放" disabled><span class="player-play-symbol" aria-hidden="true"></span></button>
+                <button class="player-button" id="concert-mute" type="button" aria-label="静音" disabled><span class="player-volume-symbol" aria-hidden="true"></span></button>
+                <input class="concert-volume" id="concert-volume" type="range" min="0" max="1" value="1" step="0.05" aria-label="音量" disabled>
+                <span class="concert-clock" id="concert-clock">0:00 / 0:00</span>
+                <button class="player-button concert-fullscreen" id="concert-fullscreen" type="button" aria-label="全屏" disabled><span aria-hidden="true"></span></button>
+              </div>
+            </div>
+          </div>
+          <input class="file-input" id="concert-video-file" type="file" accept="video/*" aria-label="演唱会视频">
+          <input class="file-input" id="cover-file" type="file" accept="image/*" multiple aria-labelledby="cover-label">
+          <div class="media-actions">
+            <label class="media-action" id="cover-label" for="cover-file">＋ 添加演唱会照片</label>
+            <label class="media-action" id="replace-video" for="concert-video-file" hidden>更换视频</label>
+          </div>
+          <ul class="photo-strip" id="concert-photos" aria-label="演唱会照片，选择视频封面" hidden></ul>
+          <p class="field-error" id="cover-error" role="status" hidden></p>
+          <p class="field-error" id="video-error" role="status" hidden></p>
+        </section>
+        <section class="media-musical" aria-labelledby="musical-title">
+          <h3 id="musical-title">音乐剧</h3>
+          <div class="memory-ticket">
+            <label class="memory-main" for="musical-file"><img id="musical-image" alt="音乐剧回忆照片" hidden><span class="memory-action" id="musical-label">＋ 添加音乐剧照片</span></label>
+            <div class="memory-stub" aria-hidden="true"><span class="memory-barcode"></span></div>
+          </div>
+          <input class="file-input" id="musical-file" type="file" accept="image/*" multiple aria-labelledby="musical-label">
+          <ul class="photo-strip" id="musical-photos" aria-label="音乐剧照片，选择票根照片" hidden></ul>
+          <p class="field-error" id="musical-error" role="status" hidden></p>
+        </section>
+        </div>
+      </section>
+
+      <details class="module calendar" id="calendar-panel" aria-labelledby="calendar-title" open>
+        <summary class="module-heading calendar-heading">
+          <h2 class="section-script" id="calendar-title" lang="en">Calendar</h2>
+        </summary>
+        <div class="calendar-content">
+          <div class="calendar-tools">
+          <div class="segments" role="group" aria-label="日历视图">
+            <button type="button" data-calendar-view="year" aria-pressed="true">年度 <span>YEAR</span></button>
+            <button type="button" data-calendar-view="month" aria-pressed="false">月度 <span>MONTH</span></button>
+          </div>
+          <div class="segments" role="group" aria-label="观看标记样式">
+            <button type="button" data-mode="check" aria-pressed="true">✓ 打勾</button>
+            <button type="button" data-mode="circle" aria-pressed="false">○ 画圈</button>
+          </div>
+          </div>
+          <div id="year-view">
+            <div class="calendar-toolbar">
+              <button type="button" id="previous-year" class="subtle-button">上一年</button>
+              <label class="year-control"><span class="sr-only">日历年份</span><input id="year-picker" type="number" min="1" max="9999" step="1"><span>年</span></label>
+              <button type="button" id="next-year" class="subtle-button">下一年</button>
+            </div>
+            <p class="calendar-note">点月份标题可折叠或展开。点开日期，添加海报或标记观看。</p>
+            <div class="year-grid" id="calendar-year" aria-label="全年十二个月"></div>
+          </div>
+          <div id="month-view" hidden>
+            <div class="calendar-toolbar">
+              <button type="button" id="previous-month" class="subtle-button">上月</button>
+              <div class="month-control"><span id="month-caption"></span><input id="month-picker" aria-label="跳转到月份" type="month"></div>
+              <button type="button" id="next-month" class="subtle-button">下月</button>
+            </div>
+            <div class="month-layout">
+              <div id="calendar-days" aria-labelledby="month-caption"></div>
+              <aside>
+                <p class="calendar-note" id="calendar-note" role="status">点开日期，添加海报或标记观看。</p>
+                <section class="calendar-agenda" aria-labelledby="agenda-title">
+                  <h3 id="agenda-title">本月演出</h3>
+                  <p id="agenda-empty">本月暂无演出记录。</p>
+                  <ul id="agenda-list" aria-label="本月演出" hidden></ul>
+                </section>
+              </aside>
+            </div>
+          </div>
+        </div>
+      </details>
+    </div>
+
+    <section class="module memoir" aria-labelledby="memoir-title">
+      <div class="module-heading">
+        <h2 class="section-script" id="memoir-title" lang="en">Keepsakes</h2>
+        <button class="action-button add-index" type="button" id="add-show" aria-controls="show-editor" aria-expanded="false"><span>＋ ADD RECORD</span>添加演出</button>
+      </div>
+      <form id="show-editor" class="editor" aria-label="演出记录" hidden>
+        <div class="editor-fields">
+          <label>演出名称<input name="showName" type="text" autocomplete="off" required></label>
+          <label>演出日期<input name="showDate" type="date" required></label>
+          <label>类型<select name="showKind"><option value="concert">演唱会</option><option value="musical">音乐剧</option></select></label>
+          <label>演出场所（选填）<input name="showVenue" type="text" autocomplete="off"></label>
+          <label>座位（选填）<input name="showSeat" type="text" maxlength="60" autocomplete="off"></label>
+          <label>价格（选填）<input name="showPrice" type="text" maxlength="32" autocomplete="off"></label>
+        </div>
+        <div class="editor-actions">
+          <button class="subtle-button" type="button" id="cancel-edit">取消</button>
+          <button class="action-button" type="submit">保存票根</button>
+        </div>
+      </form>
+      <div class="segments ticket-filters" id="ticket-filters" role="group" aria-label="回忆条筛选" hidden>
+        <button type="button" data-filter="all" aria-pressed="true">全部</button>
+        <button type="button" data-filter="concert" aria-pressed="false">演唱会</button>
+        <button type="button" data-filter="musical" aria-pressed="false">音乐剧</button>
+      </div>
+      <p class="ticket-empty" id="ticket-empty" role="status">添加一场演出，留下一张票根。</p>
+      <ol class="tickets" id="tickets" aria-label="演出票根"></ol>
+      <template id="ticket-template">
+        <li class="ticket">
+          <div class="ticket-body"><p class="ticket-kind"></p><h3></h3><p class="ticket-venue" hidden></p><button type="button" class="subtle-button ticket-edit">编辑</button></div>
+          <div class="ticket-stub">
+            <button class="ticket-date" type="button"><time><span class="ticket-month"></span><span class="ticket-day"></span></time></button>
+            <dl class="ticket-information" hidden>
+              <div class="ticket-seat" hidden><dt>座位</dt><dd></dd></div>
+              <div class="ticket-price" hidden><dt>价格</dt><dd></dd></div>
+            </dl>
+            <span class="ticket-stamp" hidden></span>
+          </div>
+        </li>
+      </template>
+    </section>
+    <p class="colophon">Every curtain call becomes a memory.</p>
+
+    <dialog id="day-dialog" class="archive-dialog" aria-labelledby="day-dialog-title">
+      <div class="dialog-heading"><h2 id="day-dialog-title"></h2><button id="close-day-dialog" class="subtle-button" type="button" autofocus>关闭</button></div>
+      <div class="day-actions">
+        <label class="action-button" for="day-poster-file">＋ 添加海报</label>
+        <label class="subtle-button" for="day-live-file">＋ 上传现场照片</label>
+        <button id="day-mark-button" class="subtle-button" type="button"></button>
+      </div>
+      <input class="file-input" type="file" id="day-poster-file" accept="image/*" multiple aria-label="添加日期海报">
+      <input class="file-input" type="file" id="day-live-file" accept="image/*" multiple aria-label="上传当日现场照片">
+      <input class="file-input" type="file" id="day-replace-file" accept="image/*" aria-label="替换选中的日期图片">
+      <p id="day-message" class="field-error" role="status" hidden></p>
+      <div id="day-media" hidden>
+        <button id="show-full-photo" class="day-inspection" type="button" aria-label="查看完整图片"><img id="day-selected-image" alt="当日选中的图片"></button>
+        <ul id="day-photo-strip" class="photo-strip" aria-label="当日图片"></ul>
+        <div class="day-actions" aria-label="选中图片操作">
+          <button id="set-day-cover" class="subtle-button" type="button">设为当日封面</button>
+          <label class="subtle-button" for="day-replace-file">替换图片</label>
+          <button id="delete-day-photo" class="subtle-button" type="button">删除图片</button>
+        </div>
+        <div class="segments day-fit" role="group" aria-label="日历海报显示方式">
+          <button type="button" data-day-fit="contain" aria-pressed="true">完整海报</button>
+          <button type="button" data-day-fit="cover" aria-pressed="false">裁剪填充</button>
+        </div>
+      </div>
+      <section class="day-shows" aria-labelledby="day-shows-title"><h3 id="day-shows-title">当天演出</h3><p id="day-shows-empty">当天暂无演出记录。</p><ul id="day-shows-list" hidden></ul></section>
+    </dialog>
+    <dialog class="archive-dialog full-photo-dialog" id="full-photo-dialog" aria-label="完整图片">
+      <button id="close-full-photo" class="subtle-button" type="button" autofocus>关闭</button>
+      <img id="full-photo-image" alt="完整演出图片">
+    </dialog>
+  </main>
+</body>
+</html>
