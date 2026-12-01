@@ -108,7 +108,7 @@
     const marks = Object.fromEntries(Object.entries(saved?.marks ?? {}).filter(([key, value]) => (
       isDate(key) && (value === 'check' || value === 'circle')
     )));
-    const photos = Object.fromEntries(['avatar', 'concert', 'musical'].map(key => {
+    const photos = Object.fromEntries(['avatar', 'concert', 'musical', 'cover'].map(key => {
       const value = saved?.photos?.[key];
       return [key, isImageSource(value) ? value : ''];
     }));
@@ -485,6 +485,9 @@
     setPhoto(byId('avatar-image'), byId('avatar-plus'), state.photos.avatar);
     byId('avatar-edit').hidden = !state.photos.avatar;
     byId('avatar-label').textContent = state.photos.avatar ? '更换头像' : '上传头像';
+    setPhoto(byId('profile-cover-image'), byId('profile-cover-prompt'), state.photos.cover);
+    byId('profile-cover-actions').hidden = !state.photos.cover;
+    byId('profile-cover-file').setAttribute('aria-label', state.photos.cover ? '更换封面照片' : '上传封面照片');
   }
 
   function renderMedia() {
@@ -834,22 +837,32 @@
     }
   }
 
-  let avatarRequest = 0;
+  const profilePhotoRequests = { avatar: 0, cover: 0 };
 
-  async function selectAvatar(input, errorElement) {
+  function saveProfilePhoto(kind, source) {
+    const previous = state.photos[kind];
+    state.photos[kind] = source;
+    if (!persist()) {
+      state.photos[kind] = previous;
+      return false;
+    }
+    renderProfile();
+    return true;
+  }
+
+  async function selectProfilePhoto(input, kind, maxSize, errorElement) {
     const file = input.files[0];
     if (!file) return;
     input.value = '';
     errorElement.hidden = true;
-    const request = ++avatarRequest;
+    const request = ++profilePhotoRequests[kind];
     try {
-      const source = await scaledPhoto(file, 300);
-      if (request !== avatarRequest) return;
-      state.photos.avatar = source;
-      persist();
-      renderProfile();
+      const source = await scaledPhoto(file, maxSize);
+      if (request !== profilePhotoRequests[kind]) return;
+      if (!isImageSource(source)) throw new Error('Could not encode image');
+      saveProfilePhoto(kind, source);
     } catch {
-      if (request !== avatarRequest) return;
+      if (request !== profilePhotoRequests[kind]) return;
       errorElement.textContent = '这张图片无法读取，请换一张试试。';
       errorElement.hidden = false;
     }
@@ -1442,7 +1455,14 @@
     state.nickname = nickname.value;
     persist();
   });
-  byId('avatar-file').addEventListener('change', event => selectAvatar(event.currentTarget, byId('avatar-error')));
+  byId('avatar-file').addEventListener('change', event => selectProfilePhoto(event.currentTarget, 'avatar', 300, byId('avatar-error')));
+  byId('profile-cover-file').addEventListener('change', event => selectProfilePhoto(event.currentTarget, 'cover', 960, byId('profile-cover-error')));
+  byId('remove-profile-cover').addEventListener('click', () => {
+    ++profilePhotoRequests.cover;
+    if (!saveProfilePhoto('cover', '')) return;
+    byId('profile-cover-error').hidden = true;
+    byId('profile-cover-file').focus();
+  });
   byId('cover-file').addEventListener('change', event => appendPhotos(event.currentTarget, 'concert'));
   byId('musical-file').addEventListener('change', event => appendPhotos(event.currentTarget, 'musical'));
   for (const kind of galleryKinds) {
