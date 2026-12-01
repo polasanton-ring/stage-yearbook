@@ -3,7 +3,7 @@
 
   const categories = { concert: '演唱会', musical: '音乐剧' };
   const stateKey = 'stage-yearbook:v1';
-  const ticketFields = ['seat', 'price'];
+  const ticketFields = ['time', 'venue', 'seat', 'price'];
   const galleryKinds = ['concert', 'musical'];
   const byId = id => document.getElementById(id);
   const storageAlert = byId('storage-alert');
@@ -36,10 +36,16 @@
   const editor = byId('show-editor');
   const nameField = editor.elements.namedItem('showName');
   const dateField = editor.elements.namedItem('showDate');
+  const timeField = editor.elements.namedItem('showTime');
   const kindField = editor.elements.namedItem('showKind');
   const venueField = editor.elements.namedItem('showVenue');
   const seatField = editor.elements.namedItem('showSeat');
   const priceField = editor.elements.namedItem('showPrice');
+  const notesField = editor.elements.namedItem('showNotes');
+  const cropDialog = byId('crop-dialog');
+  const cropImage = byId('crop-image');
+  const cropX = byId('crop-x');
+  const cropY = byId('crop-y');
   const filterGroup = byId('ticket-filters');
   const filterButtons = [...filterGroup.querySelectorAll('[data-filter]')];
   const list = byId('tickets');
@@ -77,6 +83,10 @@
     return typeof value === 'string' && /^data:image\/(?:webp|png|jpeg);base64,/.test(value);
   }
 
+  function isTime(value) {
+    return typeof value === 'string' && /^(?:[01]\d|2[0-3]):[0-5]\d$/.test(value);
+  }
+
   function readState() {
     let saved;
     try {
@@ -87,11 +97,13 @@
     const records = Array.isArray(saved?.records) ? saved.records.filter(record => (
       record && typeof record.id === 'string' && typeof record.name === 'string' && record.name.trim()
       && isDate(record.date) && Object.hasOwn(categories, record.kind)
-      && typeof record.venue === 'string'
     )).map(record => ({
       ...record,
+      venue: typeof record.venue === 'string' ? record.venue : '',
       seat: typeof record.seat === 'string' ? record.seat : '',
       price: typeof record.price === 'string' ? record.price : '',
+      time: isTime(record.time) ? record.time : '',
+      notes: typeof record.notes === 'string' ? record.notes : '',
     })) : [];
     const marks = Object.fromEntries(Object.entries(saved?.marks ?? {}).filter(([key, value]) => (
       isDate(key) && (value === 'check' || value === 'circle')
@@ -102,6 +114,7 @@
     }));
     return {
       nickname: typeof saved?.nickname === 'string' ? saved.nickname : '',
+      year: Number.isInteger(saved?.year) && saved.year >= 1 && saved.year <= 9999 ? saved.year : new Date().getFullYear(),
       mode: saved?.mode === 'circle' ? 'circle' : 'check',
       records,
       marks,
@@ -113,7 +126,7 @@
   const galleries = Object.fromEntries(galleryKinds.map(kind => [kind, legacyGallery(kind)]));
   const galleryQueue = Object.fromEntries(galleryKinds.map(kind => [kind, Promise.resolve()]));
   const today = dateKey(new Date());
-  let shownMonth = today.slice(0, 7);
+  let shownMonth = String(state.year).padStart(4, '0') + today.slice(4, 7);
   let shownView = 'year';
   let selectedDate = '';
   let dialogDate = '';
@@ -123,14 +136,58 @@
   let editorTrigger;
   let concertVideoUrl;
   let videoSelection = 0;
+  let editingCropId = '';
+  let fullPhotoUrl = '';
 
   function persist() {
     try {
       localStorage.setItem(stateKey, JSON.stringify(state));
       storageAlert.hidden = true;
+      return true;
     } catch {
       storageAlert.hidden = false;
+      return false;
     }
+  }
+
+  function initializeArchive() {
+    const shell = byId('yearbook');
+    const cover = byId('cover-view');
+    const archive = byId('archive-view');
+    const open = byId('open-archive');
+    const paper = byId('emerging-paper');
+
+    function showArchive() {
+      if (shell.dataset.opening !== 'true') return;
+      delete shell.dataset.opening;
+      cover.hidden = true;
+      archive.hidden = false;
+      window.scrollTo(0, 0);
+      byId('summary-title').focus({ preventScroll: true });
+    }
+
+    paper.addEventListener('animationend', event => {
+      if (event.target === paper && event.animationName === 'paper-drop') showArchive();
+    });
+    open.addEventListener('click', () => {
+      if (open.disabled) return;
+      open.disabled = true;
+      byId('palette-panel').open = false;
+      shell.dataset.opening = 'true';
+      if (window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) {
+        showArchive();
+      } else {
+        window.setTimeout(showArchive, 1280);
+      }
+    });
+    byId('back-cover').addEventListener('click', () => {
+      if (!concertVideo.paused) concertVideo.pause();
+      archive.hidden = true;
+      cover.hidden = false;
+      open.disabled = false;
+      window.scrollTo(0, 0);
+      open.focus({ preventScroll: true });
+    });
   }
 
   function initializePalette() {
@@ -167,13 +224,6 @@
         option.button.setAttribute('aria-pressed', String(option.paper === paper && option.background === background));
       }
 
-      const channels = [1, 3, 5].map(offset => {
-        const channel = Number.parseInt(background.slice(offset, offset + 2), 16) / 255;
-        return channel <= .04045 ? channel / 12.92 : ((channel + .055) / 1.055) ** 2.4;
-      });
-      const luminance = channels[0] * .2126 + channels[1] * .7152 + channels[2] * .0722;
-      if (background === defaults.background) root.style.removeProperty('--colophon-ink');
-      else root.style.setProperty('--colophon-ink', luminance >= .179 ? '#000' : '#fff');
     }
 
     function remember(paper, background) {
@@ -233,9 +283,14 @@
     concertVideo.hidden = !hasVideo;
     byId('video-prompt').hidden = hasVideo;
     byId('replace-video').hidden = !hasVideo;
+    byId('delete-video').hidden = !hasVideo;
+    byId('replace-concert-photo').hidden = !concertSource;
+    byId('delete-concert-photo').hidden = !concertSource;
     const musicalImage = byId('musical-image');
-    const musicalSource = selectedPhoto('musical');
+    const musicalPhoto = currentPhoto('musical');
+    const musicalSource = musicalPhoto?.source;
     musicalImage.hidden = !musicalSource;
+    musicalImage.style.objectPosition = photoPosition(musicalPhoto);
     if (musicalSource) {
       if (musicalImage.getAttribute('src') !== musicalSource) musicalImage.src = musicalSource;
     } else {
@@ -286,6 +341,11 @@
     return { photos, selected, updatedAt };
   }
 
+  function photoPosition(photo) {
+    const limit = value => Number.isFinite(value) ? Math.min(100, Math.max(0, value)) : 50;
+    return `${limit(photo?.crop?.x)}% ${limit(photo?.crop?.y)}%`;
+  }
+
   function galleryBackupKey(kind) {
     return `stage-yearbook-photo-backup:${kind}`;
   }
@@ -315,9 +375,13 @@
     renderPhotoStrip(kind);
   }
 
-  function selectedPhoto(kind) {
+  function currentPhoto(kind) {
     const { photos, selected } = galleries[kind];
-    return photos.find(photo => photo.id === selected)?.source ?? '';
+    return photos.find(photo => photo.id === selected);
+  }
+
+  function selectedPhoto(kind) {
+    return currentPhoto(kind)?.source ?? '';
   }
 
   function renderPhotoStrip(kind) {
@@ -348,7 +412,7 @@
       button.addEventListener('click', async () => {
         if (galleries[kind].selected === photo.id) return;
         const saved = await changeGallery(kind, album => ({ ...album, selected: photo.id }));
-        if (!saved) showGalleryMessage(error, '照片已切换。浏览器暂时无法保存这次选择。');
+        if (!saved) showGalleryMessage(error, '浏览器暂时无法完整保存这次更改。');
       });
       item.append(button);
       return item;
@@ -377,7 +441,8 @@
       } catch {
         value = apply(latestGallery(kind, galleries[kind]));
         try {
-          localStorage.setItem(galleryBackupKey(kind), JSON.stringify(value));
+          localStorage.setItem(galleryBackupKey(kind), JSON.stringify(value, (key, data) => key === 'original' ? undefined : data));
+          if (value.photos.some(photo => photo.original)) saved = false;
         } catch {
           saved = false;
         }
@@ -514,6 +579,24 @@
     }
   }
 
+  async function removeConcertVideo() {
+    if (!concertVideoUrl || !window.confirm('删除这段演唱会视频？')) return;
+    const selection = ++videoSelection;
+    try {
+      await accessVideo('readwrite', store => store.delete('concert'));
+      if (selection !== videoSelection) return;
+      URL.revokeObjectURL(concertVideoUrl);
+      concertVideoUrl = undefined;
+      concertVideo.removeAttribute('src');
+      concertVideo.load();
+      showGalleryMessage(videoError, '');
+      renderMedia();
+      byId('concert-video-file').focus({ preventScroll: true });
+    } catch {
+      if (selection === videoSelection) showGalleryMessage(videoError, '浏览器暂时无法保存删除操作。');
+    }
+  }
+
   async function scaledPhoto(file, maxSize) {
     const url = URL.createObjectURL(file);
     try {
@@ -553,7 +636,7 @@
     }
   }
 
-  async function appendPhotos(input, kind) {
+  async function appendPhotos(input, kind, replacement = '') {
     const files = [...input.files];
     if (!files.length) return;
     input.value = '';
@@ -563,17 +646,70 @@
     for (const file of files) {
       try {
         const source = await scaledPhoto(file, 1150);
-        if (isImageSource(source)) photos.push({ id: newId(), source });
+        if (isImageSource(source)) {
+          const photo = { id: replacement || newId(), source };
+          if (kind === 'musical') photo.original = file;
+          photos.push(photo);
+        }
       } catch {
         // Keep usable pictures even if part of the selection cannot be decoded.
       }
     }
-    const saved = !photos.length || await changeGallery(kind, group => ({ ...group, photos: [...group.photos, ...photos] }));
+    const saved = !photos.length || await changeGallery(kind, group => ({
+      ...group,
+      photos: replacement
+        ? group.photos.map(photo => photo.id === replacement ? photos[0] : photo)
+        : [...group.photos, ...photos],
+    }));
     const unreadable = files.length - photos.length;
     const warnings = [];
     if (unreadable) warnings.push(unreadable === files.length ? '无法读取这些照片，请换一批试试。' : `有 ${unreadable} 张照片无法读取。`);
-    if (!saved) warnings.push('照片在当前页面可见，但浏览器暂时无法保存。');
+    if (!saved) warnings.push('照片已显示，浏览器暂时无法完整保存。');
     showGalleryMessage(error, warnings.join(''));
+  }
+
+  async function removeGalleryPhoto(kind) {
+    const photo = currentPhoto(kind);
+    if (!photo || !window.confirm('删除当前照片？')) return;
+    const saved = await changeGallery(kind, group => ({
+      ...group,
+      photos: group.photos.filter(item => item.id !== photo.id),
+    }));
+    showGalleryMessage(galleryViews[kind].error, saved ? '' : '浏览器暂时无法完整保存这次更改。');
+    if (!currentPhoto(kind)) byId(kind === 'musical' ? 'musical-file' : 'cover-file').focus({ preventScroll: true });
+  }
+
+  function showFullPhoto(photo) {
+    if (!photo) return;
+    if (photo.original instanceof Blob) fullPhotoUrl = URL.createObjectURL(photo.original);
+    byId('full-photo-image').src = fullPhotoUrl || photo.source;
+    fullPhotoDialog.showModal();
+  }
+
+  function renderCropPreview() {
+    cropImage.style.objectPosition = photoPosition({ crop: { x: cropX.valueAsNumber, y: cropY.valueAsNumber } });
+  }
+
+  function openCropEditor() {
+    const photo = currentPhoto('musical');
+    if (!photo) return;
+    editingCropId = photo.id;
+    cropX.value = Number.isFinite(photo.crop?.x) ? photo.crop.x : 50;
+    cropY.value = Number.isFinite(photo.crop?.y) ? photo.crop.y : 50;
+    cropImage.src = photo.source;
+    renderCropPreview();
+    cropDialog.showModal();
+  }
+
+  async function saveCrop() {
+    const id = editingCropId;
+    const crop = { x: cropX.valueAsNumber, y: cropY.valueAsNumber };
+    cropDialog.close();
+    const saved = await changeGallery('musical', group => ({
+      ...group,
+      photos: group.photos.map(photo => photo.id === id ? { ...photo, crop } : photo),
+    }));
+    showGalleryMessage(galleryViews.musical.error, saved ? '' : '浏览器暂时无法完整保存这次裁切。');
   }
 
   function newId() {
@@ -935,8 +1071,10 @@
     const keyboardDate = [focusKey, selectedDate, today].find(key => key.startsWith(shownPeriod))
       ?? shownMonth + '-01';
     const profileYear = byId('profile-year');
-    profileYear.textContent = yearKey;
-    profileYear.dateTime = yearKey;
+    const archiveYear = String(state.year).padStart(4, '0');
+    profileYear.textContent = archiveYear;
+    profileYear.dateTime = archiveYear;
+    byId('archive-year').textContent = archiveYear;
     monthCaption.textContent = year + '年' + month + '月';
     monthPicker.value = shownMonth;
     yearPicker.value = year;
@@ -976,8 +1114,16 @@
     if (isDate(next)) {
       shownMonth = next.slice(0, 7);
       selectedDate = '';
+      saveArchiveYear();
     }
     renderCalendar();
+  }
+
+  function saveArchiveYear() {
+    const year = Number(shownMonth.slice(0, 4));
+    if (state.year === year) return;
+    state.year = year;
+    persist();
   }
 
   function openDate(date, focus = false) {
@@ -1009,16 +1155,17 @@
     const rows = visible.map(record => {
       const ticket = ticketTemplate.content.firstElementChild.cloneNode(true);
       ticket.dataset.kind = record.kind;
-      ticket.querySelector('.ticket-kind').textContent = `${record.kind.toUpperCase()} / ${categories[record.kind]}`;
+      ticket.querySelector('.ticket-kind').textContent = record.kind === 'musical' ? 'THEATRE ADMISSION' : 'CONCERT ADMISSION';
       ticket.querySelector('h3').textContent = record.name;
-      const venue = ticket.querySelector('.ticket-venue');
-      venue.textContent = record.venue;
-      venue.hidden = !record.venue;
+      ticket.querySelector('.ticket-number').textContent = '№ ' + record.id.slice(-6).toUpperCase();
+      ticket.querySelector('.ticket-show-date').textContent = longDate(record.date);
+      const notes = ticket.querySelector('.ticket-notes');
+      notes.textContent = record.notes;
+      notes.hidden = !record.notes;
       const [year, month, day] = record.date.split('-').map(Number);
       ticket.querySelector('time').dateTime = record.date;
       ticket.querySelector('.ticket-month').textContent = `${year} · ${month}月`;
       ticket.querySelector('.ticket-day').textContent = String(day).padStart(2, '0');
-      ticket.querySelector('.ticket-information').hidden = !record.seat && !record.price;
       for (const field of ticketFields) {
         const detail = ticket.querySelector(`.ticket-${field}`);
         detail.hidden = !record[field];
@@ -1048,10 +1195,13 @@
     editorTrigger = trigger;
     nameField.value = record?.name ?? '';
     dateField.value = record?.date ?? selectedDate;
+    timeField.value = record?.time ?? '';
     kindField.value = record?.kind ?? (activeFilter === 'all' ? 'concert' : activeFilter);
     venueField.value = record?.venue ?? '';
     seatField.value = record?.seat ?? '';
     priceField.value = record?.price ?? '';
+    notesField.value = record?.notes ?? '';
+    byId('delete-show').hidden = !record;
     nameField.setCustomValidity('');
     dateField.setCustomValidity('');
     editor.hidden = false;
@@ -1076,6 +1226,20 @@
   byId('avatar-file').addEventListener('change', event => selectAvatar(event.currentTarget, byId('avatar-error')));
   byId('cover-file').addEventListener('change', event => appendPhotos(event.currentTarget, 'concert'));
   byId('musical-file').addEventListener('change', event => appendPhotos(event.currentTarget, 'musical'));
+  for (const kind of galleryKinds) {
+    byId(`${kind}-replace-file`).addEventListener('change', event => {
+      const photo = currentPhoto(kind);
+      if (photo) appendPhotos(event.currentTarget, kind, photo.id);
+    });
+    byId(`delete-${kind}-photo`).addEventListener('click', () => removeGalleryPhoto(kind));
+  }
+  byId('delete-video').addEventListener('click', removeConcertVideo);
+  byId('crop-musical-photo').addEventListener('click', openCropEditor);
+  byId('view-musical-photo').addEventListener('click', () => showFullPhoto(currentPhoto('musical')));
+  for (const input of [cropX, cropY]) input.addEventListener('input', renderCropPreview);
+  byId('cancel-crop').addEventListener('click', () => cropDialog.close());
+  byId('save-crop').addEventListener('click', saveCrop);
+  cropDialog.addEventListener('close', () => cropImage.removeAttribute('src'));
   byId('concert-video-file').addEventListener('change', event => selectConcertVideo(event.currentTarget));
   concertVideo.addEventListener('error', () => {
     videoError.textContent = '浏览器无法播放这段视频，请更换文件。';
@@ -1108,6 +1272,7 @@
     if (!isDate(`${monthPicker.value}-01`)) return;
     shownMonth = monthPicker.value;
     selectedDate = '';
+    saveArchiveYear();
     renderCalendar();
   });
   calendarPanel.addEventListener('click', event => {
@@ -1158,12 +1323,14 @@
   });
   byId('show-full-photo').addEventListener('click', () => {
     const photo = dayPosters.get(dialogDate)?.photos.find(item => item.id === selectedDayPhoto);
-    if (!photo) return;
-    byId('full-photo-image').src = photo.source;
-    fullPhotoDialog.showModal();
+    showFullPhoto(photo);
   });
   byId('close-full-photo').addEventListener('click', () => fullPhotoDialog.close());
-  fullPhotoDialog.addEventListener('close', () => byId('full-photo-image').removeAttribute('src'));
+  fullPhotoDialog.addEventListener('close', () => {
+    byId('full-photo-image').removeAttribute('src');
+    if (fullPhotoUrl) URL.revokeObjectURL(fullPhotoUrl);
+    fullPhotoUrl = '';
+  });
   for (const button of filterButtons) {
     button.addEventListener('click', () => {
       activeFilter = button.dataset.filter;
@@ -1171,6 +1338,19 @@
     });
   }
   addShow.addEventListener('click', () => openEditor(null, addShow));
+  byId('delete-show').addEventListener('click', () => {
+    if (!editingId || !window.confirm('删除这张演出票根？')) return;
+    const previous = state.records;
+    state.records = previous.filter(record => record.id !== editingId);
+    if (!persist()) {
+      state.records = previous;
+      return;
+    }
+    closeEditor(false);
+    renderCalendar();
+    renderTickets();
+    addShow.focus();
+  });
   byId('cancel-edit').addEventListener('click', () => {
     closeEditor(true);
     empty.hidden = list.children.length > 0;
@@ -1184,13 +1364,16 @@
     dateField.setCustomValidity(isDate(dateField.value) ? '' : '请选择有效的演出日期。');
     if (!editor.reportValidity()) return;
     const record = {
+      ...state.records.find(item => item.id === editingId),
       id: editingId || newId(),
       name,
       date: dateField.value,
+      time: timeField.value,
       kind: kindField.value,
       venue: venueField.value.trim(),
       seat: seatField.value.trim(),
       price: priceField.value.trim(),
+      notes: notesField.value.trim(),
     };
     if (editingId) state.records = state.records.map(item => item.id === editingId ? record : item);
     else state.records.push(record);
@@ -1204,6 +1387,7 @@
 
   renderProfile();
   initializePalette();
+  initializeArchive();
   initializeConcertControls();
   renderMedia();
   galleryKinds.forEach(renderPhotoStrip);

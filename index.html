@@ -3,23 +3,24 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1">
-  <meta name="theme-color" content="#121110">
+  <meta name="theme-color" content="#e8e3da">
   <meta name="description" content="用照片、票根和日历记下看过的演唱会与音乐剧。">
   <title>演出年鉴</title>
-  <link rel="stylesheet" href="yearbook-v6.css?v=9">
-  <script src="yearbook-v6.js?v=9" defer></script>
+  <link rel="stylesheet" href="yearbook-v6.css?v=11">
+  <script src="yearbook-v6.js?v=11" defer></script>
 </head>
 <body>
-  <main class="yearbook" aria-label="演出年鉴">
+  <main class="yearbook" id="yearbook" aria-label="演出年鉴">
+    <p id="storage-alert" class="storage-alert" role="status" hidden>浏览器暂时无法保存更改。请检查浏览器存储空间。</p>
+    <section class="cover-view" id="cover-view" aria-labelledby="cover-heading">
+    <div class="cover-stage">
+    <div class="emerging-paper" id="emerging-paper" aria-hidden="true"><span>Memories</span><i></i><i></i></div>
     <header class="profile" aria-label="个人资料">
       <span class="folder-tab">PERSONAL ARCHIVE</span>
       <div class="cover-sheet">
-        <p class="cover-index">MUSICALS / CONCERTS / LIVE PERFORMANCES</p>
-        <div class="cover-vellum" aria-hidden="true"></div>
-        <h1 class="cover-title"><span>Yearbook</span><time id="profile-year">2026</time></h1>
+        <h1 class="cover-title" id="cover-heading"><span>Yearbook</span><time id="profile-year">2026</time></h1>
         <p class="cover-caption">An archive of nights worth remembering.</p>
       </div>
-      <div class="cover-lace" aria-hidden="true"></div>
       <div class="profile-identity">
         <label class="avatar-picker" for="avatar-file">
           <span class="avatar"><span id="avatar-plus" aria-hidden="true">＋</span><img id="avatar-image" alt="" hidden></span>
@@ -30,33 +31,37 @@
         <div class="profile-signature"><label for="nickname">Collected by</label><input class="nickname" id="nickname" type="text" placeholder="输入昵称" aria-label="昵称" autocomplete="nickname" maxlength="80"></div>
       </div>
     </header>
+    <div class="folder-flap" aria-hidden="true"></div>
+    </div>
     <p class="field-error profile-error" id="avatar-error" role="status" hidden></p>
-    <p id="storage-alert" class="storage-alert" role="status" hidden>浏览器暂时无法保存更改。当前页面仍可继续编辑。</p>
 
     <details class="palette-panel" id="palette-panel" hidden>
       <summary><span>配色</span><span class="palette-pair" aria-hidden="true"></span></summary>
       <div class="palette-content">
         <div class="palette-presets" role="group" aria-label="预设配色">
-          <button type="button" data-palette-paper="#f4f2eb" data-palette-background="#121110" aria-pressed="true"><span class="palette-pair" aria-hidden="true"></span>暖白</button>
+          <button type="button" data-palette-paper="#faf7f0" data-palette-background="#e8e3da" aria-pressed="true"><span class="palette-pair" aria-hidden="true"></span>暖白</button>
           <button type="button" data-palette-paper="#82a8c0" data-palette-background="#17252e" aria-pressed="false"><span class="palette-pair" aria-hidden="true"></span>雾蓝</button>
           <button type="button" data-palette-paper="#c896a0" data-palette-background="#32252a" aria-pressed="false"><span class="palette-pair" aria-hidden="true"></span>灰粉</button>
           <button type="button" data-palette-paper="#95a883" data-palette-background="#202b24" aria-pressed="false"><span class="palette-pair" aria-hidden="true"></span>鼠尾草</button>
         </div>
         <div class="palette-custom" role="group" aria-label="自定义配色">
-          <label for="palette-paper">纸张色调 <input id="palette-paper" type="color" value="#f4f2eb"></label>
-          <label for="palette-background">背景颜色 <input id="palette-background" type="color" value="#121110"></label>
+          <label for="palette-paper">纸张色调 <input id="palette-paper" type="color" value="#faf7f0"></label>
+          <label for="palette-background">背景颜色 <input id="palette-background" type="color" value="#e8e3da"></label>
         </div>
         <p class="palette-note">配色保存在当前浏览器。选择「暖白」可恢复原配色。</p>
       </div>
     </details>
+    <div class="cover-entry"><button class="open-archive" id="open-archive" type="button" aria-controls="archive-view">OPEN ARCHIVE <span aria-hidden="true">↘</span></button></div>
+    </section>
 
+    <article class="archive-sheet" id="archive-view" aria-labelledby="summary-title" hidden>
+    <div class="archive-toolbar"><button class="subtle-button" id="back-cover" type="button">Back to Cover</button><span id="archive-year"></span></div>
     <div class="features">
       <section class="module media-summary" aria-labelledby="summary-title">
-        <h2 class="section-script" id="summary-title" lang="en">Memories</h2>
+        <h2 class="archive-title" id="summary-title" lang="en" tabindex="-1">Memories</h2>
         <div class="review-grid">
         <section class="media-concert" aria-labelledby="concert-title">
-          <p class="module-index media-index">01 / CONCERTS</p>
-          <h3 id="concert-title">演唱会</h3>
+          <h3 class="section-heading" id="concert-title" data-index="01"><i lang="en">Concert</i><span>演唱会</span></h3>
           <div class="concert-player" id="concert-player">
             <div class="concert-screen">
               <img id="cover-image" alt="演唱会封面" hidden>
@@ -79,18 +84,30 @@
           <div class="media-actions">
             <label class="media-action" id="cover-label" for="cover-file">＋ 添加演唱会照片</label>
             <label class="media-action" id="replace-video" for="concert-video-file" hidden>更换视频</label>
+            <button class="subtle-button" id="delete-video" type="button" hidden>删除视频</button>
+            <label class="media-action" id="replace-concert-photo" for="concert-replace-file" hidden>替换照片</label>
+            <button class="subtle-button" id="delete-concert-photo" type="button" hidden>删除照片</button>
           </div>
+          <input class="file-input" id="concert-replace-file" type="file" accept="image/*" aria-label="替换演唱会照片">
           <ul class="photo-strip" id="concert-photos" aria-label="演唱会照片，选择视频封面" hidden></ul>
           <p class="field-error" id="cover-error" role="status" hidden></p>
           <p class="field-error" id="video-error" role="status" hidden></p>
         </section>
         <section class="media-musical" aria-labelledby="musical-title">
-          <h3 id="musical-title">音乐剧</h3>
+          <h3 class="section-heading" id="musical-title" data-index="02"><i lang="en">Musical</i><span>音乐剧</span></h3>
           <div class="memory-ticket">
-            <label class="memory-main" for="musical-file"><img id="musical-image" alt="音乐剧回忆照片" hidden><span class="memory-action" id="musical-label">＋ 添加音乐剧照片</span></label>
+            <label class="memory-main" for="musical-file"><img id="musical-image" alt="音乐剧回忆照片" hidden><span class="memory-action">＋ 添加音乐剧照片</span></label>
             <div class="memory-stub" aria-hidden="true"><span class="memory-barcode"></span></div>
           </div>
-          <input class="file-input" id="musical-file" type="file" accept="image/*" multiple aria-labelledby="musical-label">
+          <input class="file-input" id="musical-file" type="file" accept="image/*" multiple aria-label="添加音乐剧照片">
+          <div class="media-actions musical-photo-actions">
+            <label class="media-action" for="musical-file">＋ 添加音乐剧照片</label>
+            <label class="media-action" for="musical-replace-file">替换</label>
+            <button class="subtle-button" id="crop-musical-photo" type="button">调整裁切</button>
+            <button class="subtle-button" id="view-musical-photo" type="button">查看完整图片</button>
+            <button class="subtle-button" id="delete-musical-photo" type="button">删除</button>
+          </div>
+          <input class="file-input" id="musical-replace-file" type="file" accept="image/*" aria-label="替换音乐剧照片">
           <ul class="photo-strip" id="musical-photos" aria-label="音乐剧照片，选择票根照片" hidden></ul>
           <p class="field-error" id="musical-error" role="status" hidden></p>
         </section>
@@ -99,7 +116,7 @@
 
       <details class="module calendar" id="calendar-panel" aria-labelledby="calendar-title" open>
         <summary class="module-heading calendar-heading">
-          <h2 class="section-script" id="calendar-title" lang="en">Calendar</h2>
+          <h2 class="section-heading" id="calendar-title" data-index="03"><i lang="en">Calendar</i><span>日历</span></h2>
         </summary>
         <div class="calendar-content">
           <div class="calendar-tools">
@@ -145,19 +162,22 @@
 
     <section class="module memoir" aria-labelledby="memoir-title">
       <div class="module-heading">
-        <h2 class="section-script" id="memoir-title" lang="en">Keepsakes</h2>
+        <h2 class="section-heading" id="memoir-title" data-index="04"><i lang="en">Memoir</i><span>回忆录</span></h2>
         <button class="action-button add-index" type="button" id="add-show" aria-controls="show-editor" aria-expanded="false"><span>＋ ADD RECORD</span>添加演出</button>
       </div>
       <form id="show-editor" class="editor" aria-label="演出记录" hidden>
         <div class="editor-fields">
           <label>演出名称<input name="showName" type="text" autocomplete="off" required></label>
           <label>演出日期<input name="showDate" type="date" required></label>
+          <label>观看时间（选填）<input name="showTime" type="time"></label>
           <label>类型<select name="showKind"><option value="concert">演唱会</option><option value="musical">音乐剧</option></select></label>
           <label>演出场所（选填）<input name="showVenue" type="text" autocomplete="off"></label>
           <label>座位（选填）<input name="showSeat" type="text" maxlength="60" autocomplete="off"></label>
           <label>价格（选填）<input name="showPrice" type="text" maxlength="32" autocomplete="off"></label>
+          <label class="editor-wide">观演感想（选填）<textarea name="showNotes" rows="4" maxlength="1600"></textarea></label>
         </div>
         <div class="editor-actions">
+          <button class="subtle-button" type="button" id="delete-show" hidden>删除记录</button>
           <button class="subtle-button" type="button" id="cancel-edit">取消</button>
           <button class="action-button" type="submit">保存票根</button>
         </div>
@@ -171,19 +191,29 @@
       <ol class="tickets" id="tickets" aria-label="演出票根"></ol>
       <template id="ticket-template">
         <li class="ticket">
-          <div class="ticket-body"><p class="ticket-kind"></p><h3></h3><p class="ticket-venue" hidden></p><button type="button" class="subtle-button ticket-edit">编辑</button></div>
-          <div class="ticket-stub">
-            <button class="ticket-date" type="button"><time><span class="ticket-month"></span><span class="ticket-day"></span></time></button>
-            <dl class="ticket-information" hidden>
+          <div class="ticket-body">
+            <p class="ticket-kind"></p><h3></h3>
+            <dl class="ticket-information">
+              <div><dt>日期</dt><dd class="ticket-show-date"></dd></div>
+              <div class="ticket-time" hidden><dt>时间</dt><dd></dd></div>
+              <div class="ticket-venue" hidden><dt>场馆</dt><dd></dd></div>
               <div class="ticket-seat" hidden><dt>座位</dt><dd></dd></div>
               <div class="ticket-price" hidden><dt>价格</dt><dd></dd></div>
             </dl>
+            <p class="ticket-notes" hidden></p>
+            <button type="button" class="subtle-button ticket-edit">编辑</button>
+          </div>
+          <div class="ticket-stub">
+            <span class="ticket-number"></span>
+            <button class="ticket-date" type="button"><time><span class="ticket-month"></span><span class="ticket-day"></span></time></button>
+            <span class="ticket-copy">ARCHIVE COPY</span>
             <span class="ticket-stamp" hidden></span>
           </div>
         </li>
       </template>
     </section>
     <p class="colophon">Every curtain call becomes a memory.</p>
+    </article>
 
     <dialog id="day-dialog" class="archive-dialog" aria-labelledby="day-dialog-title">
       <div class="dialog-heading"><h2 id="day-dialog-title"></h2><button id="close-day-dialog" class="subtle-button" type="button" autofocus>关闭</button></div>
@@ -214,6 +244,13 @@
     <dialog class="archive-dialog full-photo-dialog" id="full-photo-dialog" aria-label="完整图片">
       <button id="close-full-photo" class="subtle-button" type="button" autofocus>关闭</button>
       <img id="full-photo-image" alt="完整演出图片">
+    </dialog>
+    <dialog id="crop-dialog" class="archive-dialog" aria-labelledby="crop-heading">
+      <div class="dialog-heading"><h2 id="crop-heading">调整票根裁切</h2><button type="button" class="subtle-button" id="cancel-crop">取消</button></div>
+      <div class="crop-preview"><img id="crop-image" alt="票根裁切预览"></div>
+      <label class="crop-control">水平位置 <input id="crop-x" type="range" min="0" max="100" value="50"></label>
+      <label class="crop-control">垂直位置 <input id="crop-y" type="range" min="0" max="100" value="50"></label>
+      <button type="button" class="action-button" id="save-crop">保存裁切</button>
     </dialog>
   </main>
 </body>
