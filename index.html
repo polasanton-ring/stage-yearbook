@@ -3,55 +3,78 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1">
-  <meta name="theme-color" content="#e8e3da">
+  <meta name="theme-color" content="#d9cfc7">
   <meta name="description" content="用照片、票根和日历记下看过的演唱会与音乐剧。">
   <title>演出年鉴</title>
-  <link rel="stylesheet" href="yearbook-v6.css?v=12">
-  <script src="yearbook-v6.js?v=11" defer></script>
+  <link rel="stylesheet" href="yearbook-v6.css?v=13">
+  <script src="yearbook-v6.js?v=12" defer></script>
 </head>
 <body>
   <main class="yearbook" id="yearbook" aria-label="演出年鉴">
     <p id="storage-alert" class="storage-alert" role="status" hidden>浏览器暂时无法保存更改。请检查浏览器存储空间。</p>
     <section class="cover-view" id="cover-view" aria-labelledby="cover-heading">
-    <div class="cover-stage">
-    <div class="emerging-paper" id="emerging-paper" aria-hidden="true"><span>Memories</span><i></i><i></i></div>
-    <header class="profile" aria-label="个人资料">
-      <span class="folder-tab">PERSONAL ARCHIVE</span>
-      <div class="cover-sheet">
-        <h1 class="cover-title" id="cover-heading"><span>Yearbook</span><time id="profile-year">2026</time></h1>
-        <p class="cover-caption">An archive of nights worth remembering.</p>
+      <div class="cover-stage">
+        <div class="emerging-paper" id="emerging-paper" aria-hidden="true"><span>Memories</span><i></i><i></i></div>
+        <header class="profile" aria-label="个人资料">
+          <span class="folder-tab" lang="en">Personal Archive</span>
+          <div class="cover-sheet">
+            <h1 class="cover-title" id="cover-heading" lang="en"><time id="profile-year">2026</time><span>YearBook</span></h1>
+            <p class="cover-caption" lang="en">An archive of nights worth remembering.</p>
+          </div>
+          <div class="profile-identity">
+            <figure class="stage-print" aria-hidden="true"><img src="media/archive-stage.jpg" alt="" width="480" height="320"></figure>
+            <label class="avatar-picker" for="avatar-file">
+              <span class="avatar"><span id="avatar-plus" aria-hidden="true">＋</span><img id="avatar-image" alt="" hidden></span>
+              <span class="avatar-edit" id="avatar-edit" aria-hidden="true" hidden>＋</span>
+              <span class="sr-only" id="avatar-label">上传头像</span>
+            </label>
+            <input id="avatar-file" class="file-input" type="file" accept="image/*" aria-labelledby="avatar-label">
+            <div class="profile-signature"><label for="nickname" lang="en">Collected by</label><input class="nickname" id="nickname" type="text" placeholder="输入昵称" aria-label="昵称" autocomplete="nickname" maxlength="80"></div>
+          </div>
+          <span class="cover-ticket" aria-hidden="true" lang="en">Admit One <span>Concert · Musical</span></span>
+        </header>
+        <div class="folder-flap" aria-hidden="true"></div>
+        <div class="cover-actions">
+          <button class="palette-toggle" id="palette-toggle" type="button" aria-label="Customize 配色" aria-expanded="false" aria-controls="palette-panel" hidden><span class="palette-swatch" aria-hidden="true"></span><span lang="en">Customize</span></button>
+          <button class="open-archive" id="open-archive" type="button" lang="en" aria-controls="archive-view">Open Archive <span aria-hidden="true">↘</span></button>
+        </div>
       </div>
-      <div class="profile-identity">
-        <label class="avatar-picker" for="avatar-file">
-          <span class="avatar"><span id="avatar-plus" aria-hidden="true">＋</span><img id="avatar-image" alt="" hidden></span>
-          <span class="avatar-edit" id="avatar-edit" aria-hidden="true" hidden>＋</span>
-          <span class="sr-only" id="avatar-label">上传头像</span>
-        </label>
-        <input id="avatar-file" class="file-input" type="file" accept="image/*" aria-labelledby="avatar-label">
-        <div class="profile-signature"><label for="nickname">Collected by</label><input class="nickname" id="nickname" type="text" placeholder="输入昵称" aria-label="昵称" autocomplete="nickname" maxlength="80"></div>
-      </div>
-    </header>
-    <div class="folder-flap" aria-hidden="true"></div>
-    </div>
-    <p class="field-error profile-error" id="avatar-error" role="status" hidden></p>
+      <p class="field-error profile-error" id="avatar-error" role="status" hidden></p>
 
-    <details class="palette-panel" id="palette-panel" hidden>
-      <summary><span>配色</span><span class="palette-pair" aria-hidden="true"></span></summary>
-      <div class="palette-content">
-        <div class="palette-presets" role="group" aria-label="预设配色">
-          <button type="button" data-palette-paper="#faf7f0" data-palette-background="#e8e3da" aria-pressed="true"><span class="palette-pair" aria-hidden="true"></span>暖白</button>
-          <button type="button" data-palette-paper="#82a8c0" data-palette-background="#17252e" aria-pressed="false"><span class="palette-pair" aria-hidden="true"></span>雾蓝</button>
-          <button type="button" data-palette-paper="#c896a0" data-palette-background="#32252a" aria-pressed="false"><span class="palette-pair" aria-hidden="true"></span>灰粉</button>
-          <button type="button" data-palette-paper="#95a883" data-palette-background="#202b24" aria-pressed="false"><span class="palette-pair" aria-hidden="true"></span>鼠尾草</button>
+      <section class="palette-panel" id="palette-panel" aria-labelledby="palette-heading" hidden>
+        <div class="palette-heading"><h2 id="palette-heading">封面配色</h2><button id="palette-close" class="palette-text-button" type="button">关闭</button></div>
+        <div class="palette-presets" role="group" aria-label="预设主题">
+          <button type="button" data-theme="burgundy"><span class="palette-swatch" aria-hidden="true"></span><span lang="en">Burgundy Archive</span><span>酒红档案</span></button>
+          <button type="button" data-theme="midnight"><span class="palette-swatch" aria-hidden="true"></span><span lang="en">Midnight Theatre</span><span>午夜剧场</span></button>
+          <button type="button" data-theme="botanical"><span class="palette-swatch" aria-hidden="true"></span><span lang="en">Botanical Notes</span><span>植物手札</span></button>
+          <button type="button" data-theme="mauve"><span class="palette-swatch" aria-hidden="true"></span><span lang="en">Mauve Memories</span><span>暮色回忆</span></button>
         </div>
-        <div class="palette-custom" role="group" aria-label="自定义配色">
-          <label for="palette-paper">纸张色调 <input id="palette-paper" type="color" value="#faf7f0"></label>
-          <label for="palette-background">背景颜色 <input id="palette-background" type="color" value="#e8e3da"></label>
+        <details id="palette-classic">
+          <summary>原有配色</summary>
+          <div class="palette-presets" role="group" aria-label="原有配色">
+            <button type="button" data-theme="warm"><span class="palette-swatch" aria-hidden="true"></span>暖白</button>
+            <button type="button" data-theme="mist"><span class="palette-swatch" aria-hidden="true"></span>雾蓝</button>
+            <button type="button" data-theme="rose"><span class="palette-swatch" aria-hidden="true"></span>灰粉</button>
+            <button type="button" data-theme="sage"><span class="palette-swatch" aria-hidden="true"></span>鼠尾草</button>
+          </div>
+        </details>
+        <div class="palette-custom-heading"><h3>自定义配色</h3><button class="palette-text-button" id="palette-use-custom" type="button">使用已保存的自定义配色</button></div>
+        <div class="palette-custom" id="palette-fields" role="group" aria-label="自定义颜色"></div>
+        <template id="palette-field-template">
+          <div class="palette-field">
+            <label></label>
+            <input type="color">
+            <input type="text" maxlength="7" spellcheck="false" autocomplete="off" autocapitalize="off">
+          </div>
+        </template>
+        <p class="palette-status" id="palette-warning" role="status" hidden>印刷文字与背景过于接近，已自动提高文字对比度。</p>
+        <p class="palette-status" id="palette-error" role="status" hidden>请输入六位 HEX 色值，例如 #783F4D。</p>
+        <div class="palette-footer">
+          <button class="palette-text-button" id="palette-reset" type="button">恢复默认配色</button>
+          <button class="palette-text-button" id="palette-cancel" type="button">取消未保存修改</button>
+          <button class="palette-save" id="palette-save" type="button">保存当前配色</button>
         </div>
-        <p class="palette-note">配色保存在当前浏览器。选择「暖白」可恢复原配色。</p>
-      </div>
-    </details>
-    <div class="cover-entry"><button class="open-archive" id="open-archive" type="button" aria-controls="archive-view">OPEN ARCHIVE <span aria-hidden="true">↘</span></button></div>
+      </section>
     </section>
 
     <article class="archive-sheet" id="archive-view" aria-labelledby="summary-title" hidden>

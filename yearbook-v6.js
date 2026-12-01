@@ -150,7 +150,7 @@
     }
   }
 
-  function initializeArchive() {
+  function initializeArchive(closePalette) {
     const shell = byId('yearbook');
     const cover = byId('cover-view');
     const archive = byId('archive-view');
@@ -172,7 +172,7 @@
     open.addEventListener('click', () => {
       if (open.disabled) return;
       open.disabled = true;
-      byId('palette-panel').open = false;
+      closePalette(false);
       shell.dataset.opening = 'true';
       if (window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) {
         showArchive();
@@ -190,69 +190,288 @@
     });
   }
 
-  function initializePalette() {
-    const panel = byId('palette-panel');
-    if (!panel) return;
+  const themeFields = [
+    ['background', '桌面背景', '--desktop-bg'],
+    ['paper', '档案纸张', '--paper-bg'],
+    ['pocket', '收纳纸袋', '--pocket-bg'],
+    ['sticker', '复古贴纸', '--sticker-bg'],
+    ['ink', '印刷文字', '--ink-color'],
+  ];
+  const defaultTheme = 'burgundy';
+  const palettePresets = {
+    burgundy: { background: '#d9cfc7', paper: '#f8f2e6', pocket: '#783f4d', sticker: '#c4ad8f', ink: '#392e2d' },
+    midnight: { background: '#cec7bd', paper: '#f3efe6', pocket: '#323d50', sticker: '#b59a68', ink: '#302e2b' },
+    botanical: { background: '#dedcd0', paper: '#f6f3e9', pocket: '#87947d', sticker: '#c7a28b', ink: '#41473c' },
+    mauve: { background: '#dad4d7', paper: '#f8f3ef', pocket: '#a69ab1', sticker: '#ac797f', ink: '#433b45' },
+  };
+  const classicPalettes = {
+    warm: { paper: '#faf7f0', background: '#e8e3da' },
+    mist: { paper: '#82a8c0', background: '#17252e' },
+    rose: { paper: '#c896a0', background: '#32252a' },
+    sage: { paper: '#95a883', background: '#202b24' },
+  };
 
+  function normalizeHex(value) {
+    if (typeof value !== 'string' || !/^#?[0-9a-f]{6}$/i.test(value.trim())) return '';
+    return '#' + value.trim().replace(/^#/, '').toLowerCase();
+  }
+
+  function rgb(hex) {
+    return [1, 3, 5].map(offset => Number.parseInt(hex.slice(offset, offset + 2), 16));
+  }
+
+  function mixColors(first, second, amount) {
+    const end = rgb(second);
+    return '#' + rgb(first).map((channel, i) => Math.round(channel * (1 - amount) + end[i] * amount).toString(16).padStart(2, '0')).join('');
+  }
+
+  function luminance(hex) {
+    const [r, g, b] = rgb(hex).map(channel => {
+      const srgb = channel / 255;
+      return srgb <= .04045 ? srgb / 12.92 : ((srgb + .055) / 1.055) ** 2.4;
+    });
+    return .2126 * r + .7152 * g + .0722 * b;
+  }
+
+  function contrast(first, second) {
+    const a = luminance(first) + .05;
+    const b = luminance(second) + .05;
+    return Math.max(a, b) / Math.min(a, b);
+  }
+
+  function readableColor(preferred, surfaces, minimum = 4.5) {
+    const score = color => Math.min(...surfaces.map(surface => contrast(color, surface)));
+    if (score(preferred) >= minimum) return preferred;
+    const endpoint = score('#000000') >= score('#ffffff') ? '#000000' : '#ffffff';
+    for (let step = 1; step < 20; step += 1) {
+      const candidate = mixColors(preferred, endpoint, step / 20);
+      if (score(candidate) >= minimum) return candidate;
+    }
+    return endpoint;
+  }
+
+  function classicTheme({ paper, background }) {
+    if (paper === classicPalettes.warm.paper) {
+      return { paper, background, pocket: '#dcd2c1', sticker: '#e5dacb', ink: '#39342e' };
+    }
+    return {
+      background,
+      paper: mixColors('#ffffff', paper, .23),
+      pocket: mixColors('#e4e1da', paper, .34),
+      sticker: mixColors('#f3f1eb', paper, .30),
+      ink: '#39342e',
+    };
+  }
+
+  function readPalette(saved, presets) {
+    if (saved?.version === 2) {
+      const custom = Object.fromEntries(themeFields.map(([key]) => [key, normalizeHex(saved.custom?.[key])]));
+      const validCustom = Object.values(custom).every(Boolean) ? custom : null;
+      const selected = Object.hasOwn(presets, saved.selected) || (saved.selected === 'custom' && validCustom)
+        ? saved.selected : defaultTheme;
+      return { selected, custom: validCustom };
+    }
+
+    const paper = normalizeHex(saved?.paper);
+    const background = normalizeHex(saved?.background);
+    if (paper && background) {
+      const name = Object.keys(classicPalettes).find(key =>
+        classicPalettes[key].paper === paper && classicPalettes[key].background === background
+      );
+      if (name) return { selected: name, custom: null };
+      return { selected: 'custom', custom: classicTheme({ paper, background }) };
+    }
+    return { selected: defaultTheme, custom: null };
+  }
+
+  function themeStyles({ paper, pocket, sticker, ink: chosenInk }) {
+    const ink = readableColor(chosenInk, [paper]);
+    const surface = (color, amount) => {
+      let shade = mixColors(paper, color, amount);
+      while (amount > 0 && contrast(ink, shade) < 4.5) {
+        amount = Math.max(0, amount - .05);
+        shade = mixColors(paper, color, amount);
+      }
+      return shade;
+    };
+    const lifted = contrast(ink, '#ffffff') > contrast(ink, '#000000') ? '#ffffff' : '#000000';
+    const raised = surface(lifted, .22);
+    const panel = surface(pocket, .055);
+    const recess = surface(pocket, .105);
+    const folder = surface(pocket, .13);
+    const vellum = surface(sticker, .20);
+    const stock = surface(pocket, .18);
+    const surfaces = [paper, raised, panel, recess, folder, vellum, stock];
+    const accent = readableColor(pocket, surfaces);
+    const pocketInk = readableColor(ink, [pocket]);
+    return {
+      '--paper-raised': raised, '--paper-panel': panel, '--paper-recessed': recess,
+      '--folder': folder, '--vellum': vellum, '--stock': stock,
+      '--ink': ink, '--accent': accent,
+      '--pocket-ink': pocketInk,
+      '--sticker-ink': readableColor(ink, [sticker]),
+      '--button-ink': readableColor(paper, [accent]),
+      '--readable-muted': readableColor(mixColors(ink, paper, .22), surfaces),
+      '--control-line': readableColor(pocket, surfaces, 3),
+      '--ink-faint': readableColor(mixColors(ink, paper, .43), surfaces, 3),
+      '--border': mixColors(paper, pocket, .25),
+      '--pocket-line': mixColors(pocket, pocketInk, .34),
+    };
+  }
+
+  function initializePalette() {
     const paletteKey = 'stage-yearbook:palette:v1';
     const root = document.documentElement;
+    const panel = byId('palette-panel');
+    const toggle = byId('palette-toggle');
+    const close = byId('palette-close');
+    const save = byId('palette-save');
+    const useCustom = byId('palette-use-custom');
+    const warning = byId('palette-warning');
+    const error = byId('palette-error');
     const themeColor = document.querySelector('meta[name="theme-color"]');
-    const paperInput = byId('palette-paper');
-    const backgroundInput = byId('palette-background');
-    const presets = [...panel.querySelectorAll('[data-palette-paper]')].map(button => ({
-      button,
-      paper: button.dataset.palettePaper,
-      background: button.dataset.paletteBackground,
-    }));
-    const defaults = presets[0];
-    const isHex = value => typeof value === 'string' && /^#[0-9a-f]{6}$/i.test(value);
-    const supportsTint = globalThis.CSS?.supports('color', 'color-mix(in srgb, black, white)');
-    const readInputs = () => ({ paper: paperInput.value, background: backgroundInput.value });
+    const selectorSwatch = toggle.querySelector('.palette-swatch');
+    const presets = { ...palettePresets, ...Object.fromEntries(Object.entries(classicPalettes).map(([name, palette]) => [name, classicTheme(palette)])) };
+    const buttons = [...panel.querySelectorAll('[data-theme]')];
+
     let saved;
     try { saved = JSON.parse(localStorage.getItem(paletteKey) ?? 'null'); }
-    catch { /* Palette changes are still available in the current page. */ }
+    catch { /* The default theme stays available when saved data cannot be read. */ }
+    let committed = readPalette(saved, presets);
+    let draft;
 
-    function setPalette({ paper, background }) {
-      const hasTint = paper !== defaults.paper;
-      root.style.setProperty('--palette-pigment', paper);
-      root.style.setProperty('--background', background);
-      root.toggleAttribute('data-paper-tint', hasTint);
-      themeColor.content = background;
-      if (paperInput.value !== paper) paperInput.value = paper;
-      if (backgroundInput.value !== background) backgroundInput.value = background;
-      for (const option of presets) {
-        option.button.setAttribute('aria-pressed', String(option.paper === paper && option.background === background));
-      }
-
-    }
-
-    function remember(paper, background) {
-      try { localStorage.setItem(paletteKey, JSON.stringify({ paper, background })); }
-      catch { storageAlert.hidden = false; }
-    }
-
-    for (const option of presets) {
-      const paperSwatch = option !== defaults && supportsTint ? `color-mix(in srgb, ${option.paper} 23%, #fff)` : option.paper;
-      option.button.style.setProperty('--swatch-paper', paperSwatch);
-      option.button.style.setProperty('--swatch-background', option.background);
-      option.button.addEventListener('click', () => {
-        setPalette(option);
-        remember(option.paper, option.background);
+    const current = () => committed.selected === 'custom' ? committed.custom : presets[committed.selected];
+    const makeSwatches = (container, palette) => {
+      const previous = [...container.children];
+      themeFields.forEach(([key], index) => {
+        const node = previous[index] ?? container.appendChild(document.createElement('span'));
+        node.style.setProperty('--swatch', palette[key]);
       });
-    }
-    for (const input of [paperInput, backgroundInput]) {
-      input.addEventListener('input', () => setPalette(readInputs()));
-      input.addEventListener('change', () => {
-        const palette = readInputs();
-        setPalette(palette);
-        remember(palette.paper, palette.background);
-      });
-    }
-    setPalette({
-      paper: isHex(saved?.paper) ? saved.paper.toLowerCase() : defaults.paper,
-      background: isHex(saved?.background) ? saved.background.toLowerCase() : defaults.background,
+    };
+
+    const fields = themeFields.map(([key, name]) => {
+      const template = byId('palette-field-template').content.cloneNode(true);
+      const label = template.querySelector('label');
+      const color = template.querySelector('input[type="color"]');
+      const hex = template.querySelector('input[type="text"]');
+      color.id = 'palette-' + key;
+      hex.id = color.id + '-hex';
+      label.htmlFor = color.id;
+      label.textContent = name;
+      hex.setAttribute('aria-label', name + ' HEX');
+      byId('palette-fields').append(template);
+      return { key, color, hex };
     });
-    panel.hidden = false;
+
+    function preview() {
+      const styles = themeStyles(draft);
+      for (const [key, , variable] of themeFields) root.style.setProperty(variable, draft[key]);
+      for (const [variable, color] of Object.entries(styles)) root.style.setProperty(variable, color);
+      themeColor.content = draft.background;
+      warning.hidden = styles['--ink'] === draft.ink;
+      makeSwatches(selectorSwatch, draft);
+      for (const button of buttons) {
+        const palette = presets[button.dataset.theme];
+        button.setAttribute('aria-pressed', String(themeFields.every(([key]) => palette[key] === draft[key])));
+      }
+    }
+
+    function validate() {
+      error.hidden = fields.every(({ hex }) => !hex.hasAttribute('aria-invalid'));
+      save.disabled = !error.hidden;
+    }
+
+    function fill(palette) {
+      draft = { ...palette };
+      for (const { key, color, hex } of fields) {
+        color.value = draft[key];
+        hex.value = draft[key].toUpperCase();
+        hex.removeAttribute('aria-invalid');
+      }
+      useCustom.disabled = !committed.custom;
+      validate();
+      preview();
+    }
+
+    function closePanel(returnFocus = true) {
+      if (panel.hidden) return;
+      panel.hidden = true;
+      toggle.setAttribute('aria-expanded', 'false');
+      fill(current());
+      if (returnFocus) toggle.focus();
+    }
+
+    function commit(selected, custom = committed.custom) {
+      const palette = selected === 'custom' ? custom : presets[selected];
+      try {
+        localStorage.setItem(paletteKey, JSON.stringify({
+          version: 2, selected, custom,
+          paper: classicPalettes[selected]?.paper ?? palette.paper,
+          background: palette.background,
+        }));
+      } catch {
+        storageAlert.hidden = false;
+        return false;
+      }
+      committed = { selected, custom };
+      fill(palette);
+      return true;
+    }
+
+    for (const button of buttons) {
+      makeSwatches(button.querySelector('.palette-swatch'), presets[button.dataset.theme]);
+      button.addEventListener('click', () => commit(button.dataset.theme));
+    }
+
+    for (const { key, color, hex } of fields) {
+      color.addEventListener('input', () => {
+        draft[key] = color.value;
+        hex.value = color.value.toUpperCase();
+        hex.removeAttribute('aria-invalid');
+        validate();
+        preview();
+      });
+      hex.addEventListener('input', () => {
+        const value = normalizeHex(hex.value);
+        if (value) {
+          draft[key] = value;
+          color.value = value;
+          hex.removeAttribute('aria-invalid');
+          preview();
+        } else hex.setAttribute('aria-invalid', 'true');
+        validate();
+      });
+      hex.addEventListener('blur', () => {
+        if (!hex.hasAttribute('aria-invalid')) hex.value = draft[key].toUpperCase();
+      });
+    }
+
+    toggle.addEventListener('click', () => {
+      if (!panel.hidden) {
+        closePanel();
+        return;
+      }
+      panel.hidden = false;
+      toggle.setAttribute('aria-expanded', 'true');
+      close.focus();
+    });
+    close.addEventListener('click', () => closePanel());
+    byId('palette-cancel').addEventListener('click', () => closePanel());
+    byId('palette-reset').addEventListener('click', () => commit(defaultTheme));
+    useCustom.addEventListener('click', () => {
+      if (committed.custom) commit('custom');
+    });
+    save.addEventListener('click', () => {
+      if (!save.disabled && commit('custom', { ...draft })) closePanel();
+    });
+    panel.addEventListener('keydown', event => {
+      if (event.key === 'Escape') closePanel();
+    });
+
+    byId('palette-classic').open = Object.hasOwn(classicPalettes, committed.selected);
+    fill(current());
+    toggle.hidden = false;
+    return closePanel;
   }
 
   function setPhoto(image, fallback, source) {
@@ -1386,8 +1605,7 @@
   });
 
   renderProfile();
-  initializePalette();
-  initializeArchive();
+  initializeArchive(initializePalette());
   initializeConcertControls();
   renderMedia();
   galleryKinds.forEach(renderPhotoStrip);
