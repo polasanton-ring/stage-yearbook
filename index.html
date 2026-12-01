@@ -6,7 +6,7 @@
   <meta name="theme-color" content="#d9cfc7">
   <meta name="description" content="用照片、票根和日历记下看过的演唱会与音乐剧。">
   <title>演出年鉴</title>
-  <link rel="stylesheet" href="yearbook-v6.css?v=15">
+  <link rel="stylesheet" href="yearbook-v6.css?v=16">
   <script src="yearbook-v6.js?v=13" defer></script>
 </head>
 <body>
@@ -14,46 +14,48 @@
     <p id="storage-alert" class="storage-alert" role="status" hidden>浏览器暂时无法保存更改。请检查浏览器存储空间。</p>
     <section class="cover-view" id="cover-view" aria-labelledby="cover-heading">
       <div class="cover-stage">
-        <div class="emerging-paper" id="emerging-paper" aria-hidden="true"><span>Memories</span><i></i><i></i></div>
-        <header class="profile" aria-label="个人资料">
+        <div class="cover-folder">
           <span class="folder-tab" lang="en">Personal Archive</span>
-          <div class="cover-sheet">
-            <h1 class="cover-title" id="cover-heading" lang="en"><time id="profile-year">2026</time><span>YearBook</span></h1>
-            <p class="cover-caption" lang="en">An archive of nights worth remembering.</p>
-          </div>
-          <div class="cover-print">
-            <div class="cover-photo-mount">
-              <label class="cover-photo-frame" for="profile-cover-file">
-                <span class="cover-photo-inset">
-                  <span id="profile-cover-prompt"><span aria-hidden="true">＋</span>上传封面照片</span>
-                  <img id="profile-cover-image" alt="自定义封面照片" hidden>
-                </span>
+          <div class="emerging-paper" id="emerging-paper" aria-hidden="true"><span>Memories</span><i></i><i></i></div>
+          <header class="profile" aria-label="个人资料">
+            <div class="cover-sheet">
+              <h1 class="cover-title" id="cover-heading" lang="en"><time id="profile-year">2026</time><span>YearBook</span></h1>
+              <p class="cover-caption" lang="en">An archive of nights worth remembering.</p>
+              <div class="profile-signature"><label for="nickname" lang="en">Collected by</label><input class="nickname" id="nickname" type="text" placeholder="输入昵称" aria-label="昵称" autocomplete="nickname" maxlength="80"></div>
+            </div>
+            <div class="cover-print">
+              <div class="cover-photo-mount">
+                <label class="cover-photo-frame" for="profile-cover-file">
+                  <span class="cover-photo-inset">
+                    <span id="profile-cover-prompt"><span aria-hidden="true">＋</span>上传封面照片</span>
+                    <img id="profile-cover-image" alt="自定义封面照片" hidden>
+                  </span>
+                </label>
+                <input class="file-input" id="profile-cover-file" type="file" accept="image/*" aria-label="上传封面照片">
+                <div class="cover-photo-controls" id="profile-cover-actions" hidden>
+                  <label class="media-action" for="profile-cover-file">更换照片</label>
+                  <button class="subtle-button" id="remove-profile-cover" type="button">移除照片</button>
+                </div>
+              </div>
+            </div>
+          </header>
+          <div class="folder-flap" aria-hidden="true"></div>
+          <div class="cover-actions">
+            <div class="cover-avatar">
+              <label class="avatar-picker" for="avatar-file">
+                <span class="avatar"><span id="avatar-plus" aria-hidden="true">＋</span><img id="avatar-image" alt="" hidden></span>
+                <span class="avatar-edit" id="avatar-edit" aria-hidden="true" hidden>＋</span>
+                <span class="sr-only" id="avatar-label">上传头像</span>
+                <span class="avatar-paperclip" aria-hidden="true"></span>
               </label>
-              <img class="cover-clip" src="media/archive-clip.png" width="224" height="178" alt="" aria-hidden="true">
+              <input id="avatar-file" class="file-input" type="file" accept="image/*" aria-labelledby="avatar-label">
             </div>
-            <input class="file-input" id="profile-cover-file" type="file" accept="image/*" aria-label="上传封面照片">
-            <div class="cover-photo-controls" id="profile-cover-actions" hidden>
-              <label class="media-action" for="profile-cover-file">更换照片</label>
-              <button class="subtle-button" id="remove-profile-cover" type="button">移除照片</button>
-            </div>
-            <p class="field-error" id="profile-cover-error" role="status" hidden></p>
+            <button class="palette-toggle" id="palette-toggle" type="button" aria-label="配色" aria-expanded="false" aria-controls="palette-panel" hidden><span class="palette-swatch" aria-hidden="true"></span></button>
+            <button class="open-archive" id="open-archive" type="button" lang="en" aria-controls="archive-view"><span>Open Archive</span><span class="archive-stub" aria-hidden="true">↘</span></button>
           </div>
-          <div class="profile-identity">
-            <label class="avatar-picker" for="avatar-file">
-              <span class="avatar"><span id="avatar-plus" aria-hidden="true">＋</span><img id="avatar-image" alt="" hidden></span>
-              <span class="avatar-edit" id="avatar-edit" aria-hidden="true" hidden>＋</span>
-              <span class="sr-only" id="avatar-label">上传头像</span>
-            </label>
-            <input id="avatar-file" class="file-input" type="file" accept="image/*" aria-labelledby="avatar-label">
-            <div class="profile-signature"><label for="nickname" lang="en">Collected by</label><input class="nickname" id="nickname" type="text" placeholder="输入昵称" aria-label="昵称" autocomplete="nickname" maxlength="80"></div>
-          </div>
-        </header>
-        <div class="folder-flap" aria-hidden="true"><img class="cover-lace" src="media/archive-lace.png" width="620" height="77" alt=""></div>
-        <div class="cover-actions">
-          <button class="palette-toggle" id="palette-toggle" type="button" aria-label="配色" aria-expanded="false" aria-controls="palette-panel" hidden><span class="palette-swatch" aria-hidden="true"></span></button>
-          <button class="open-archive" id="open-archive" type="button" lang="en" aria-controls="archive-view">Open Archive <span aria-hidden="true">↘</span></button>
         </div>
       </div>
+      <p class="field-error profile-error" id="profile-cover-error" role="status" hidden></p>
       <p class="field-error profile-error" id="avatar-error" role="status" hidden></p>
 
       <section class="palette-panel" id="palette-panel" aria-labelledby="palette-heading" hidden>
