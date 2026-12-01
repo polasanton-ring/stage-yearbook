@@ -6,8 +6,8 @@
   <meta name="theme-color" content="#d9cfc7">
   <meta name="description" content="用照片、票根和日历记下看过的演唱会与音乐剧。">
   <title>演出年鉴</title>
-  <link rel="stylesheet" href="yearbook-v6.css?v=18">
-  <script src="yearbook-v6.js?v=14" defer></script>
+  <link rel="stylesheet" href="yearbook-v6.css?v=19">
+  <script src="yearbook-v6.js?v=15" defer></script>
 </head>
 <body>
   <main class="yearbook" id="yearbook" aria-label="演出年鉴">
@@ -28,11 +28,12 @@
                 <label class="cover-photo-frame" for="profile-cover-file">
                   <span class="cover-photo-inset">
                     <span id="profile-cover-prompt"><span aria-hidden="true">＋</span>上传封面照片</span>
-                    <img id="profile-cover-image" alt="自定义封面照片" hidden>
+                    <img class="frame-media" id="profile-cover-image" alt="自定义封面照片" hidden>
                   </span>
                 </label>
                 <input class="file-input" id="profile-cover-file" type="file" accept="image/*" aria-label="上传封面照片">
                 <div class="cover-photo-controls" id="profile-cover-actions" hidden>
+                  <button class="subtle-button" id="crop-profile-cover" type="button">调整裁剪</button>
                   <label class="media-action" for="profile-cover-file">更换照片</label>
                   <button class="subtle-button" id="remove-profile-cover" type="button">移除照片</button>
                 </div>
@@ -104,8 +105,8 @@
           <h3 class="section-heading" id="concert-title" data-index="01"><i lang="en">Concert</i><span>演唱会</span></h3>
           <div class="concert-player" id="concert-player">
             <div class="concert-screen">
-              <img id="cover-image" alt="演唱会照片" hidden>
-              <video id="concert-video" controls playsinline preload="metadata" aria-label="演唱会视频" hidden></video>
+              <img class="frame-media" id="cover-image" alt="演唱会照片" hidden>
+              <video class="frame-media" id="concert-video" controls playsinline preload="metadata" aria-label="演唱会视频" hidden></video>
               <p class="concert-empty" id="concert-empty">还没有演唱会素材</p>
             </div>
             <div class="concert-controls" id="concert-controls" role="group" aria-label="演唱会视频控制" hidden>
@@ -132,7 +133,9 @@
           <input class="file-input" id="concert-video-file" type="file" accept="video/*" aria-labelledby="concert-video-label">
           <input class="file-input" id="cover-file" type="file" accept="image/*" multiple aria-labelledby="cover-label">
           <div class="media-actions">
+            <button class="subtle-button" id="crop-concert-video" type="button" hidden>裁剪视频</button>
             <button class="subtle-button" id="delete-video" type="button" hidden>删除视频</button>
+            <button class="subtle-button" id="crop-concert-photo" type="button" hidden>裁剪照片</button>
             <label class="media-action" id="replace-concert-photo" for="concert-replace-file" hidden>替换照片</label>
             <button class="subtle-button" id="delete-concert-photo" type="button" hidden>删除照片</button>
           </div>
@@ -144,7 +147,7 @@
         <section class="media-musical" aria-labelledby="musical-title">
           <h3 class="section-heading" id="musical-title" data-index="02"><i lang="en">Musical</i><span>音乐剧</span></h3>
           <div class="memory-ticket">
-            <label class="memory-main" for="musical-file"><img id="musical-image" alt="音乐剧回忆照片" hidden><span class="memory-action">＋ 添加音乐剧照片</span></label>
+            <label class="memory-main" for="musical-file"><img class="frame-media" id="musical-image" alt="音乐剧回忆照片" hidden><span class="memory-action">＋ 添加音乐剧照片</span></label>
             <div class="memory-stub" aria-hidden="true"><span class="memory-barcode"></span></div>
           </div>
           <input class="file-input" id="musical-file" type="file" accept="image/*" multiple aria-label="添加音乐剧照片">
@@ -293,12 +296,22 @@
       <button id="close-full-photo" class="subtle-button" type="button" autofocus>关闭</button>
       <img id="full-photo-image" alt="完整演出图片">
     </dialog>
-    <dialog id="crop-dialog" class="archive-dialog" aria-labelledby="crop-heading">
-      <div class="dialog-heading"><h2 id="crop-heading">调整票根裁切</h2><button type="button" class="subtle-button" id="cancel-crop">取消</button></div>
-      <div class="crop-preview"><img id="crop-image" alt="票根裁切预览"></div>
-      <label class="crop-control">水平位置 <input id="crop-x" type="range" min="0" max="100" value="50"></label>
-      <label class="crop-control">垂直位置 <input id="crop-y" type="range" min="0" max="100" value="50"></label>
-      <button type="button" class="action-button" id="save-crop">保存裁切</button>
+    <dialog id="crop-dialog" class="archive-dialog" aria-labelledby="crop-heading" aria-describedby="crop-hint">
+      <div class="dialog-heading"><h2 id="crop-heading">调整裁剪</h2><button type="button" class="subtle-button" id="cancel-crop" autofocus>取消</button></div>
+      <p class="crop-hint" id="crop-hint">拖动画面选取范围，也可以用滑块移动或等比例放大。</p>
+      <div class="crop-preview" id="crop-preview">
+        <img class="frame-media" id="crop-image" alt="照片裁剪预览" draggable="false" hidden>
+        <video class="frame-media" id="crop-video" preload="auto" playsinline muted aria-label="视频裁剪预览" hidden></video>
+      </div>
+      <label class="crop-control" id="crop-preview-time" hidden><span>预览进度</span><input id="crop-seek" type="range" min="0" max="1" step="0.01" value="0"></label>
+      <label class="crop-control"><span>缩放</span><input id="crop-zoom" type="range" min="100" max="400" value="100"><output id="crop-zoom-value" for="crop-zoom" aria-hidden="true">100%</output></label>
+      <label class="crop-control"><span>水平位置</span><input id="crop-x" type="range" min="0" max="100" step="0.1" value="50"></label>
+      <label class="crop-control"><span>垂直位置</span><input id="crop-y" type="range" min="0" max="100" step="0.1" value="50"></label>
+      <p class="field-error" id="crop-error" role="status" hidden></p>
+      <div class="crop-actions">
+        <button type="button" class="subtle-button" id="reset-crop">重置取景</button>
+        <button type="button" class="action-button" id="save-crop">保存裁剪</button>
+      </div>
     </dialog>
   </main>
 </body>

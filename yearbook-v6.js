@@ -45,9 +45,22 @@
   const priceField = editor.elements.namedItem('showPrice');
   const notesField = editor.elements.namedItem('showNotes');
   const cropDialog = byId('crop-dialog');
+  const cropPreview = byId('crop-preview');
   const cropImage = byId('crop-image');
+  const cropVideo = byId('crop-video');
+  const cropSeek = byId('crop-seek');
+  const cropZoom = byId('crop-zoom');
   const cropX = byId('crop-x');
   const cropY = byId('crop-y');
+  const cropError = byId('crop-error');
+  const saveCropButton = byId('save-crop');
+  const centerCrop = { x: 50, y: 50, zoom: 1 };
+  const cropTargets = {
+    cover: { image: byId('profile-cover-image'), button: 'crop-profile-cover', title: '裁剪封面照片' },
+    concert: { image: byId('cover-image'), button: 'crop-concert-photo', title: '裁剪演唱会照片', fullFrame: true },
+    video: { image: concertVideo, button: 'crop-concert-video', title: '裁剪演唱会视频', fullFrame: true },
+    musical: { image: byId('musical-image'), button: 'crop-musical-photo', title: '裁剪票根照片' },
+  };
   const filterGroup = byId('ticket-filters');
   const filterButtons = [...filterGroup.querySelectorAll('[data-filter]')];
   const list = byId('tickets');
@@ -121,6 +134,7 @@
       records,
       marks,
       photos,
+      coverCrop: normalizeCrop(saved?.coverCrop),
     };
   }
 
@@ -137,9 +151,12 @@
   let editingId = '';
   let editorTrigger;
   let concertVideoUrl;
+  let concertFraming = { id: '', crop: null };
   let concertView = '';
   let videoSelection = 0;
-  let editingCropId = '';
+  let cropEdit;
+  let cropDrag;
+  let cropObserver;
   let fullPhotoUrl = '';
 
   function persist() {
@@ -488,19 +505,24 @@
     setPhoto(byId('avatar-image'), byId('avatar-plus'), state.photos.avatar);
     byId('avatar-edit').hidden = !state.photos.avatar;
     byId('avatar-label').textContent = state.photos.avatar ? '更换头像' : '上传头像';
-    setPhoto(byId('profile-cover-image'), byId('profile-cover-prompt'), state.photos.cover);
+    const cover = cropTargets.cover.image;
+    setPhoto(cover, byId('profile-cover-prompt'), state.photos.cover);
+    applyCrop(cover, state.coverCrop ?? centerCrop);
     byId('profile-cover-actions').hidden = !state.photos.cover;
     byId('profile-cover-file').setAttribute('aria-label', state.photos.cover ? '更换封面照片' : '上传封面照片');
   }
 
   function renderConcertMedia() {
     const hasVideo = Boolean(concertVideoUrl);
-    const cover = byId('cover-image');
-    const concertSource = selectedPhoto('concert');
+    const cover = cropTargets.concert.image;
+    const photo = currentPhoto('concert');
+    const concertSource = photo?.source;
     const hasPhoto = Boolean(concertSource);
     const showPhoto = hasPhoto && (!hasVideo || concertView === 'photo');
     const showVideo = hasVideo && !showPhoto;
     cover.hidden = !showPhoto;
+    applyCrop(cover, normalizeCrop(photo?.crop));
+    applyCrop(concertVideo, concertFraming.crop);
     if (concertSource) {
       if (cover.getAttribute('src') !== concertSource) cover.src = concertSource;
       if (concertVideo.getAttribute('poster') !== concertSource) concertVideo.poster = concertSource;
@@ -513,7 +535,9 @@
     byId('concert-controls').hidden = !showVideo;
     byId('concert-empty').hidden = hasVideo || hasPhoto;
     byId('concert-video-caption').textContent = hasVideo ? '更换视频' : '上传视频';
+    byId('crop-concert-video').hidden = !showVideo;
     byId('delete-video').hidden = !showVideo;
+    byId('crop-concert-photo').hidden = !showPhoto;
     byId('replace-concert-photo').hidden = !showPhoto;
     byId('concert-replace-file').disabled = !showPhoto;
     byId('delete-concert-photo').hidden = !showPhoto;
@@ -532,11 +556,11 @@
 
   function renderMedia() {
     renderConcertMedia();
-    const musicalImage = byId('musical-image');
+    const musicalImage = cropTargets.musical.image;
     const musicalPhoto = currentPhoto('musical');
     const musicalSource = musicalPhoto?.source;
     musicalImage.hidden = !musicalSource;
-    musicalImage.style.objectPosition = photoPosition(musicalPhoto);
+    applyCrop(musicalImage, normalizeCrop(musicalPhoto?.crop) ?? centerCrop);
     if (musicalSource) {
       if (musicalImage.getAttribute('src') !== musicalSource) musicalImage.src = musicalSource;
     } else {
@@ -587,9 +611,25 @@
     return { photos, selected, updatedAt };
   }
 
-  function photoPosition(photo) {
-    const limit = value => Number.isFinite(value) ? Math.min(100, Math.max(0, value)) : 50;
-    return `${limit(photo?.crop?.x)}% ${limit(photo?.crop?.y)}%`;
+  function cropPosition(value) {
+    return Number.isFinite(value) ? Math.min(100, Math.max(0, value)) : 50;
+  }
+
+  function normalizeCrop(crop) {
+    if (!crop || typeof crop !== 'object') return null;
+    return {
+      x: cropPosition(crop.x),
+      y: cropPosition(crop.y),
+      zoom: Number.isFinite(crop.zoom) ? Math.min(4, Math.max(1, crop.zoom)) : 1,
+    };
+  }
+
+  function applyCrop(media, crop) {
+    media.toggleAttribute('data-cropped', Boolean(crop));
+    if (!crop) return;
+    media.style.setProperty('--crop-x', `${crop.x}%`);
+    media.style.setProperty('--crop-y', `${crop.y}%`);
+    media.style.setProperty('--crop-zoom', crop.zoom);
   }
 
   function galleryBackupKey(kind) {
@@ -624,10 +664,6 @@
   function currentPhoto(kind) {
     const { photos, selected } = galleries[kind];
     return photos.find(photo => photo.id === selected);
-  }
-
-  function selectedPhoto(kind) {
-    return currentPhoto(kind)?.source ?? '';
   }
 
   function renderPhotoStrip(kind) {
@@ -801,9 +837,17 @@
   }
 
   async function restoreConcertVideo() {
+    let framingRequest;
     try {
-      const file = await accessVideo('readonly', store => store.get('concert'));
-      if (file && videoSelection === 0) showConcertVideo(file);
+      const file = await accessVideo('readonly', store => {
+        framingRequest = store.get('concert-framing');
+        return store.get('concert');
+      });
+      if (file && videoSelection === 0) {
+        const saved = framingRequest.result;
+        if (typeof saved?.id === 'string') concertFraming = { id: saved.id, crop: normalizeCrop(saved.crop) };
+        showConcertVideo(file);
+      }
     } catch {
       // The player can still open videos for the current session.
     }
@@ -816,9 +860,14 @@
     const selected = ++videoSelection;
     videoError.hidden = true;
     concertView = 'video';
+    const framing = { id: newId(), crop: null };
+    concertFraming = framing;
     showConcertVideo(file);
     try {
-      await accessVideo('readwrite', store => store.put(file, 'concert'));
+      await accessVideo('readwrite', store => {
+        store.put(framing, 'concert-framing');
+        return store.put(file, 'concert');
+      });
     } catch {
       if (selected !== videoSelection || !videoError.hidden) return;
       videoError.textContent = '视频可在当前页面播放。浏览器暂时无法保存这段视频。';
@@ -830,10 +879,14 @@
     if (!concertVideoUrl || !window.confirm('删除这段演唱会视频？')) return;
     const selection = ++videoSelection;
     try {
-      await accessVideo('readwrite', store => store.delete('concert'));
+      await accessVideo('readwrite', store => {
+        store.delete('concert-framing');
+        return store.delete('concert');
+      });
       if (selection !== videoSelection) return;
       URL.revokeObjectURL(concertVideoUrl);
       concertVideoUrl = undefined;
+      concertFraming = { id: '', crop: null };
       concertVideo.removeAttribute('src');
       concertVideo.load();
       showGalleryMessage(videoError, '');
@@ -866,9 +919,12 @@
 
   function saveProfilePhoto(kind, source) {
     const previous = state.photos[kind];
+    const previousCrop = state.coverCrop;
     state.photos[kind] = source;
+    if (kind === 'cover') state.coverCrop = null;
     if (!persist()) {
       state.photos[kind] = previous;
+      state.coverCrop = previousCrop;
       return false;
     }
     renderProfile();
@@ -915,6 +971,7 @@
     }
     const saved = !photos.length || await changeGallery(kind, group => ({
       ...group,
+      selected: kind === 'concert' ? photos[0].id : group.selected,
       photos: replacement
         ? group.photos.map(photo => photo.id === replacement ? photos[0] : photo)
         : [...group.photos, ...photos],
@@ -945,29 +1002,139 @@
   }
 
   function renderCropPreview() {
-    cropImage.style.objectPosition = photoPosition({ crop: { x: cropX.valueAsNumber, y: cropY.valueAsNumber } });
+    if (!cropEdit) return;
+    const { media, target } = cropEdit;
+    const frame = target.image.parentElement;
+    if (frame.clientWidth && frame.clientHeight) {
+      cropPreview.style.setProperty('--crop-ratio', frame.clientWidth / frame.clientHeight);
+    }
+    const crop = previewCrop();
+    applyCrop(media, crop);
+    byId('crop-zoom-value').textContent = `${cropZoom.value}%`;
+    cropZoom.setAttribute('aria-valuetext', `${cropZoom.value}%`);
+    saveCropButton.disabled = !cropError.hidden || (cropEdit.kind === 'video' ? !media.videoWidth : !media.naturalWidth);
   }
 
-  function openCropEditor() {
-    const photo = currentPhoto('musical');
-    if (!photo) return;
-    editingCropId = photo.id;
-    cropX.value = Number.isFinite(photo.crop?.x) ? photo.crop.x : 50;
-    cropY.value = Number.isFinite(photo.crop?.y) ? photo.crop.y : 50;
-    cropImage.src = photo.source;
-    renderCropPreview();
+  function previewCrop() {
+    return cropEdit.full ? null : { x: cropX.valueAsNumber, y: cropY.valueAsNumber, zoom: cropZoom.valueAsNumber / 100 };
+  }
+
+  function setCropControls(crop) {
+    cropX.value = crop.x;
+    cropY.value = crop.y;
+    cropZoom.value = crop.zoom * 100;
+  }
+
+  function openCropEditor(kind) {
+    if (cropDialog.open) return;
+    const target = cropTargets[kind];
+    const source = target.image.getAttribute('src');
+    if (!source || target.image.hidden) return;
+    const video = kind === 'video';
+    const photo = galleryKinds.includes(kind) ? currentPhoto(kind) : null;
+    const crop = kind === 'cover' ? state.coverCrop : video ? concertFraming.crop : normalizeCrop(photo?.crop);
+    releaseCropEditor();
+    cropEdit = {
+      kind, target, source, id: video ? concertFraming.id : photo?.id, media: video ? cropVideo : cropImage,
+      time: video ? concertVideo.currentTime : 0, full: false,
+    };
+    if (video) concertVideo.pause();
+    byId('crop-heading').textContent = target.title;
+    byId('reset-crop').textContent = target.fullFrame ? '恢复完整画面' : '重置取景';
+    byId('crop-preview-time').hidden = !video;
+    cropSeek.disabled = true;
+    cropSeek.max = 1;
+    cropSeek.value = 0;
+    cropImage.hidden = video;
+    cropVideo.hidden = !video;
+    setCropControls(crop ?? centerCrop);
+    showGalleryMessage(cropError, '');
+    cropEdit.media.src = source;
     cropDialog.showModal();
+    renderCropPreview();
+    cropObserver = new ResizeObserver(renderCropPreview);
+    cropObserver.observe(target.image.parentElement);
+  }
+
+  function releaseCropEditor() {
+    if (!cropEdit) return;
+    cropObserver?.disconnect();
+    const { media } = cropEdit;
+    cropEdit = cropDrag = cropObserver = undefined;
+    media.removeAttribute('src');
+    if (media === cropVideo) cropVideo.load();
+  }
+
+  function startCropDrag(event) {
+    if (!cropEdit || !event.isPrimary || event.button !== 0 || saveCropButton.disabled) return;
+    cropDrag = { pointer: event.pointerId, left: event.clientX, top: event.clientY, x: cropX.valueAsNumber, y: cropY.valueAsNumber };
+    cropPreview.setPointerCapture(event.pointerId);
+  }
+
+  function moveCropDrag(event) {
+    if (cropDrag?.pointer !== event.pointerId) return;
+    const dx = event.clientX - cropDrag.left;
+    const dy = event.clientY - cropDrag.top;
+    if (!dx && !dy && cropEdit.full) return;
+    const { media } = cropEdit;
+    const { width, height } = cropPreview.getBoundingClientRect();
+    const mediaWidth = media.naturalWidth || media.videoWidth;
+    const mediaHeight = media.naturalHeight || media.videoHeight;
+    const scale = Math.max(width / mediaWidth, height / mediaHeight) * cropZoom.valueAsNumber / 100;
+    const overflowX = mediaWidth * scale - width;
+    const overflowY = mediaHeight * scale - height;
+    cropEdit.full = false;
+    if (overflowX > 0.5) cropX.value = cropPosition(cropDrag.x - dx / overflowX * 100);
+    if (overflowY > 0.5) cropY.value = cropPosition(cropDrag.y - dy / overflowY * 100);
+    renderCropPreview();
+  }
+
+  async function saveVideoCrop(edit, crop) {
+    if (concertVideoUrl !== edit.source) return;
+    let applied = false;
+    try {
+      await accessVideo('readwrite', store => {
+        const request = store.get('concert-framing');
+        request.onsuccess = () => {
+          if ((request.result?.id ?? '') !== edit.id) return;
+          store.put({ id: edit.id, crop }, 'concert-framing');
+          applied = true;
+        };
+        return request;
+      });
+    } catch {
+      applied = false;
+    }
+    if (concertVideoUrl !== edit.source) return;
+    if (applied) {
+      concertFraming = { id: edit.id, crop };
+      renderConcertMedia();
+    }
+    showGalleryMessage(videoError, applied ? '' : '浏览器暂时无法保存视频裁剪。');
   }
 
   async function saveCrop() {
-    const id = editingCropId;
-    const crop = { x: cropX.valueAsNumber, y: cropY.valueAsNumber };
+    if (!cropEdit || saveCropButton.disabled) return;
+    const edit = cropEdit;
+    const crop = previewCrop();
     cropDialog.close();
-    const saved = await changeGallery('musical', group => ({
+    if (edit.kind === 'cover') {
+      if (state.photos.cover !== edit.source) return;
+      const previous = state.coverCrop;
+      state.coverCrop = crop;
+      if (persist()) renderProfile();
+      else state.coverCrop = previous;
+      return;
+    }
+    if (edit.kind === 'video') {
+      await saveVideoCrop(edit, crop);
+      return;
+    }
+    const saved = await changeGallery(edit.kind, group => ({
       ...group,
-      photos: group.photos.map(photo => photo.id === id ? { ...photo, crop } : photo),
+      photos: group.photos.map(photo => photo.id === edit.id && photo.source === edit.source ? { ...photo, crop } : photo),
     }));
-    showGalleryMessage(galleryViews.musical.error, saved ? '' : '浏览器暂时无法完整保存这次裁切。');
+    showGalleryMessage(galleryViews[edit.kind].error, saved ? '' : '浏览器暂时无法完整保存这次裁剪。');
   }
 
   function newId() {
@@ -1502,12 +1669,56 @@
   for (const button of concertViewButtons) {
     button.addEventListener('click', () => showConcertView(button.dataset.concertView));
   }
-  byId('crop-musical-photo').addEventListener('click', openCropEditor);
+  for (const [kind, target] of Object.entries(cropTargets)) {
+    byId(target.button).addEventListener('click', () => openCropEditor(kind));
+  }
   byId('view-musical-photo').addEventListener('click', () => showFullPhoto(currentPhoto('musical')));
-  for (const input of [cropX, cropY]) input.addEventListener('input', renderCropPreview);
+  for (const input of [cropX, cropY, cropZoom]) {
+    input.addEventListener('input', () => {
+      if (!cropEdit) return;
+      cropEdit.full = false;
+      renderCropPreview();
+    });
+  }
+  cropPreview.addEventListener('pointerdown', startCropDrag);
+  cropPreview.addEventListener('pointermove', moveCropDrag);
+  cropPreview.addEventListener('lostpointercapture', () => { cropDrag = undefined; });
+  cropImage.addEventListener('load', renderCropPreview);
+  cropVideo.addEventListener('loadedmetadata', () => {
+    if (cropEdit?.media !== cropVideo) return;
+    if (Number.isFinite(cropVideo.duration) && cropVideo.duration > 0) {
+      cropSeek.max = cropVideo.duration;
+      cropSeek.disabled = false;
+      cropVideo.currentTime = Math.min(cropEdit.time, cropVideo.duration);
+    }
+    renderCropPreview();
+  });
+  cropVideo.addEventListener('seeked', () => {
+    cropSeek.value = cropVideo.currentTime;
+    cropSeek.setAttribute('aria-valuetext', formatVideoTime(cropVideo.currentTime));
+  });
+  cropSeek.addEventListener('input', () => {
+    cropVideo.currentTime = cropSeek.valueAsNumber;
+    cropSeek.setAttribute('aria-valuetext', formatVideoTime(cropVideo.currentTime));
+  });
+  for (const media of [cropImage, cropVideo]) {
+    media.addEventListener('error', () => {
+      if (cropEdit?.media !== media) return;
+      showGalleryMessage(cropError, '无法载入裁剪预览，请换一个文件试试。');
+      renderCropPreview();
+    });
+  }
+  byId('reset-crop').addEventListener('click', () => {
+    if (!cropEdit) return;
+    cropEdit.full = Boolean(cropEdit.target.fullFrame);
+    setCropControls(centerCrop);
+    renderCropPreview();
+  });
   byId('cancel-crop').addEventListener('click', () => cropDialog.close());
-  byId('save-crop').addEventListener('click', saveCrop);
-  cropDialog.addEventListener('close', () => cropImage.removeAttribute('src'));
+  saveCropButton.addEventListener('click', saveCrop);
+  cropDialog.addEventListener('close', () => {
+    if (!cropDialog.open) releaseCropEditor();
+  });
   byId('concert-video-file').addEventListener('change', event => selectConcertVideo(event.currentTarget));
   concertVideo.addEventListener('error', () => {
     videoError.textContent = '浏览器无法播放这段视频，请更换文件。';
