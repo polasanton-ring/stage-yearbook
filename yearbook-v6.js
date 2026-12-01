@@ -9,6 +9,8 @@
   const storageAlert = byId('storage-alert');
   const nickname = byId('nickname');
   const concertVideo = byId('concert-video');
+  const concertViews = byId('concert-views');
+  const concertViewButtons = [...concertViews.querySelectorAll('[data-concert-view]')];
   const videoError = byId('video-error');
   const modeButtons = [...document.querySelectorAll('[data-mode]')];
   const calendarPanel = byId('calendar-panel');
@@ -135,6 +137,7 @@
   let editingId = '';
   let editorTrigger;
   let concertVideoUrl;
+  let concertView = '';
   let videoSelection = 0;
   let editingCropId = '';
   let fullPhotoUrl = '';
@@ -490,11 +493,14 @@
     byId('profile-cover-file').setAttribute('aria-label', state.photos.cover ? '更换封面照片' : '上传封面照片');
   }
 
-  function renderMedia() {
+  function renderConcertMedia() {
     const hasVideo = Boolean(concertVideoUrl);
     const cover = byId('cover-image');
     const concertSource = selectedPhoto('concert');
-    cover.hidden = hasVideo || !concertSource;
+    const hasPhoto = Boolean(concertSource);
+    const showPhoto = hasPhoto && (!hasVideo || concertView === 'photo');
+    const showVideo = hasVideo && !showPhoto;
+    cover.hidden = !showPhoto;
     if (concertSource) {
       if (cover.getAttribute('src') !== concertSource) cover.src = concertSource;
       if (concertVideo.getAttribute('poster') !== concertSource) concertVideo.poster = concertSource;
@@ -502,12 +508,30 @@
       cover.removeAttribute('src');
       concertVideo.removeAttribute('poster');
     }
-    concertVideo.hidden = !hasVideo;
-    byId('video-prompt').hidden = hasVideo;
-    byId('replace-video').hidden = !hasVideo;
-    byId('delete-video').hidden = !hasVideo;
-    byId('replace-concert-photo').hidden = !concertSource;
-    byId('delete-concert-photo').hidden = !concertSource;
+    if (!showVideo && !concertVideo.paused) concertVideo.pause();
+    concertVideo.hidden = !showVideo;
+    byId('concert-controls').hidden = !showVideo;
+    byId('concert-empty').hidden = hasVideo || hasPhoto;
+    byId('concert-video-caption').textContent = hasVideo ? '更换视频' : '上传视频';
+    byId('delete-video').hidden = !showVideo;
+    byId('replace-concert-photo').hidden = !showPhoto;
+    byId('concert-replace-file').disabled = !showPhoto;
+    byId('delete-concert-photo').hidden = !showPhoto;
+    byId('concert-media').dataset.hasVideo = String(hasVideo);
+    concertViews.hidden = !hasVideo || !hasPhoto;
+    for (const button of concertViewButtons) {
+      const active = button.dataset.concertView === 'video' ? showVideo : showPhoto;
+      button.setAttribute('aria-pressed', String(active));
+    }
+  }
+
+  function showConcertView(view) {
+    concertView = view;
+    renderConcertMedia();
+  }
+
+  function renderMedia() {
+    renderConcertMedia();
     const musicalImage = byId('musical-image');
     const musicalPhoto = currentPhoto('musical');
     const musicalSource = musicalPhoto?.source;
@@ -618,7 +642,7 @@
       button.type = 'button';
       button.className = 'photo-thumb';
       button.dataset.photoId = photo.id;
-      button.setAttribute('aria-label', kind === 'concert' ? `将演唱会第 ${index + 1} 张照片设为封面` : `查看音乐剧第 ${index + 1} 张照片`);
+      button.setAttribute('aria-label', `查看${categories[kind]}第 ${index + 1} 张照片`);
       button.setAttribute('aria-pressed', String(photo.id === selected));
       image.alt = '';
       image.src = photo.source;
@@ -627,11 +651,12 @@
       if (kind === 'concert' && photo.id === selected) {
         const tag = document.createElement('span');
         tag.className = 'cover-tag';
-        tag.textContent = '封面';
+        tag.textContent = '视频封面';
         tag.setAttribute('aria-hidden', 'true');
         button.append(tag);
       }
       button.addEventListener('click', async () => {
+        if (kind === 'concert') showConcertView('photo');
         if (galleries[kind].selected === photo.id) return;
         const saved = await changeGallery(kind, album => ({ ...album, selected: photo.id }));
         if (!saved) showGalleryMessage(error, '浏览器暂时无法完整保存这次更改。');
@@ -765,7 +790,6 @@
     document.addEventListener('fullscreenchange', syncControls);
     syncControls();
     concertVideo.controls = false;
-    controls.hidden = false;
   }
 
   function showConcertVideo(file) {
@@ -791,6 +815,7 @@
     input.value = '';
     const selected = ++videoSelection;
     videoError.hidden = true;
+    concertView = 'video';
     showConcertVideo(file);
     try {
       await accessVideo('readwrite', store => store.put(file, 'concert'));
@@ -872,6 +897,7 @@
     const files = [...input.files];
     if (!files.length) return;
     input.value = '';
+    if (kind === 'concert') showConcertView('photo');
     const error = galleryViews[kind].error;
     showGalleryMessage(error, '');
     const photos = [];
@@ -1473,6 +1499,9 @@
     byId(`delete-${kind}-photo`).addEventListener('click', () => removeGalleryPhoto(kind));
   }
   byId('delete-video').addEventListener('click', removeConcertVideo);
+  for (const button of concertViewButtons) {
+    button.addEventListener('click', () => showConcertView(button.dataset.concertView));
+  }
   byId('crop-musical-photo').addEventListener('click', openCropEditor);
   byId('view-musical-photo').addEventListener('click', () => showFullPhoto(currentPhoto('musical')));
   for (const input of [cropX, cropY]) input.addEventListener('input', renderCropPreview);

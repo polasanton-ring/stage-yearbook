@@ -464,14 +464,22 @@ button:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-
   border: 1.5px solid currentColor;
   clip-path: polygon(0 0, 35% 0, 35% 14%, 65% 14%, 65% 0, 100% 0, 100% 35%, 86% 35%, 86% 65%, 100% 65%, 100% 100%, 65% 100%, 65% 86%, 35% 86%, 35% 100%, 0 100%, 0 65%, 14% 65%, 14% 35%, 0 35%);
 }
-.video-prompt { position: relative; display: grid; justify-items: center; gap: 5px; min-height: 44px; padding: 10px; border: 1px solid var(--border); background: var(--paper-wash, var(--paper)); color: var(--ink); font-size: .875rem; }
-.play-symbol { width: 14px; height: 15px; background: currentColor; clip-path: polygon(0 0,100% 50%,0 100%); }
+.concert-empty { margin: 0; padding: 10px; color: var(--readable-muted); font: .95rem/1.4 var(--song); }
+.concert-toolbar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 5px 13px; margin-top: 10px; }
+.concert-views button { min-height: 44px; }
+.concert-uploads { display: flex; flex-wrap: wrap; gap: 7px; }
+.concert-upload { display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-height: 44px; padding: 4px 11px; border: 1px solid var(--control-line); background: var(--paper-panel); color: var(--ink); font-size: .875rem; }
+.concert-upload:hover { background: var(--paper-raised); }
+.concert-upload .player-play-symbol { width: 8px; height: 9px; }
+.media-concert .media-actions:not(:has(> :not([hidden]))) { display: none; }
+.media-concert:not([data-has-video='true']) .cover-tag { display: none; }
 .media-actions { display: flex; flex-wrap: wrap; gap: 6px 10px; margin-top: 8px; }
 .media-action { display: inline-flex; align-items: center; min-height: 40px; padding: 2px 4px; border-bottom: 1px solid var(--ink-faint); color: var(--ink); font-size: .875rem; }
-.media-action:hover, .video-prompt:hover { background: var(--paper); }
+.media-action:hover { background: var(--paper); }
 .cover-avatar:has(#avatar-file:focus-visible) .avatar-picker,
 .media-concert:has(#cover-file:focus-visible) #cover-label,
-.media-concert:has(#concert-video-file:focus-visible) :is(.video-prompt, #replace-video):not([hidden]),
+.media-concert:has(#concert-video-file:focus-visible) #concert-video-label,
+.media-concert:has(#concert-replace-file:focus-visible) #replace-concert-photo,
 .media-musical:has(#musical-file:focus-visible) label[for='musical-file'],
 .archive-dialog:has(#day-poster-file:focus-visible) [for='day-poster-file'],
 .archive-dialog:has(#day-live-file:focus-visible) [for='day-live-file'],
