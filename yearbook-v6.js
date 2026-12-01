@@ -9,8 +9,14 @@
   const storageAlert = byId('storage-alert');
   const nickname = byId('nickname');
   const concertVideo = byId('concert-video');
+  const concertVideoFile = byId('concert-video-file');
   const concertViews = byId('concert-views');
   const concertViewButtons = [...concertViews.querySelectorAll('[data-concert-view]')];
+  const mediaOptions = Object.fromEntries(galleryKinds.map(kind => [kind, {
+    container: byId(`${kind}-options`),
+    trigger: byId(`${kind}-options-trigger`),
+    list: byId(`${kind}-options-list`),
+  }]));
   const videoError = byId('video-error');
   const modeButtons = [...document.querySelectorAll('[data-mode]')];
   const calendarPanel = byId('calendar-panel');
@@ -534,8 +540,12 @@
     concertVideo.hidden = !showVideo;
     byId('concert-controls').hidden = !showVideo;
     byId('concert-empty').hidden = hasVideo || hasPhoto;
-    byId('concert-video-caption').textContent = hasVideo ? '更换视频' : '上传视频';
+    byId('concert-video-label').hidden = hasVideo;
+    concertVideoFile.tabIndex = hasVideo ? -1 : 0;
+    mediaOptions.concert.container.hidden = !hasVideo && !hasPhoto;
+    if (!hasVideo && !hasPhoto) closeMediaOptions('concert');
     byId('crop-concert-video').hidden = !showVideo;
+    byId('replace-concert-video').hidden = !showVideo;
     byId('delete-video').hidden = !showVideo;
     byId('crop-concert-photo').hidden = !showPhoto;
     byId('replace-concert-photo').hidden = !showPhoto;
@@ -550,8 +560,17 @@
   }
 
   function showConcertView(view) {
+    closeMediaOptions('concert');
     concertView = view;
     renderConcertMedia();
+  }
+
+  function closeMediaOptions(kind, restoreFocus = false) {
+    const { list, trigger } = mediaOptions[kind];
+    if (list.hidden) return;
+    list.hidden = true;
+    trigger.setAttribute('aria-expanded', 'false');
+    if (restoreFocus) trigger.focus({ preventScroll: true });
   }
 
   function renderMedia() {
@@ -560,6 +579,8 @@
     const musicalPhoto = currentPhoto('musical');
     const musicalSource = musicalPhoto?.source;
     musicalImage.hidden = !musicalSource;
+    byId('musical-toolbar').hidden = !musicalSource;
+    if (!musicalSource) closeMediaOptions('musical');
     applyCrop(musicalImage, normalizeCrop(musicalPhoto?.crop) ?? centerCrop);
     if (musicalSource) {
       if (musicalImage.getAttribute('src') !== musicalSource) musicalImage.src = musicalSource;
@@ -693,6 +714,7 @@
       }
       button.addEventListener('click', async () => {
         if (kind === 'concert') showConcertView('photo');
+        else closeMediaOptions(kind);
         if (galleries[kind].selected === photo.id) return;
         const saved = await changeGallery(kind, album => ({ ...album, selected: photo.id }));
         if (!saved) showGalleryMessage(error, '浏览器暂时无法完整保存这次更改。');
@@ -1659,13 +1681,50 @@
   byId('cover-file').addEventListener('change', event => appendPhotos(event.currentTarget, 'concert'));
   byId('musical-file').addEventListener('change', event => appendPhotos(event.currentTarget, 'musical'));
   for (const kind of galleryKinds) {
-    byId(`${kind}-replace-file`).addEventListener('change', event => {
+    const replaceFile = byId(`${kind}-replace-file`);
+    replaceFile.addEventListener('change', event => {
       const photo = currentPhoto(kind);
       if (photo) appendPhotos(event.currentTarget, kind, photo.id);
     });
+    byId(`replace-${kind}-photo`).addEventListener('click', () => replaceFile.click());
     byId(`delete-${kind}-photo`).addEventListener('click', () => removeGalleryPhoto(kind));
   }
   byId('delete-video').addEventListener('click', removeConcertVideo);
+  byId('replace-concert-video').addEventListener('click', () => concertVideoFile.click());
+  for (const kind of galleryKinds) {
+    const { container, trigger, list } = mediaOptions[kind];
+    trigger.addEventListener('click', () => {
+      if (!list.hidden) {
+        closeMediaOptions(kind);
+        return;
+      }
+      list.hidden = false;
+      trigger.setAttribute('aria-expanded', 'true');
+      const { top, bottom } = trigger.getBoundingClientRect();
+      const panelHeight = list.offsetHeight + 3;
+      container.toggleAttribute('data-open-up', window.innerHeight - bottom < panelHeight && top >= panelHeight);
+    });
+    list.addEventListener('click', event => {
+      if (event.target.closest('button')) closeMediaOptions(kind, true);
+    }, true);
+    container.addEventListener('focusout', event => {
+      if (event.relatedTarget && !container.contains(event.relatedTarget)) closeMediaOptions(kind);
+    });
+  }
+  document.addEventListener('pointerdown', event => {
+    for (const kind of galleryKinds) {
+      if (!mediaOptions[kind].container.contains(event.target)) closeMediaOptions(kind);
+    }
+  });
+  document.addEventListener('keydown', event => {
+    if (event.key !== 'Escape') return;
+    for (const kind of galleryKinds) {
+      const { container, list } = mediaOptions[kind];
+      if (list.hidden) continue;
+      event.preventDefault();
+      closeMediaOptions(kind, container.contains(document.activeElement));
+    }
+  });
   for (const button of concertViewButtons) {
     button.addEventListener('click', () => showConcertView(button.dataset.concertView));
   }
@@ -1719,7 +1778,7 @@
   cropDialog.addEventListener('close', () => {
     if (!cropDialog.open) releaseCropEditor();
   });
-  byId('concert-video-file').addEventListener('change', event => selectConcertVideo(event.currentTarget));
+  concertVideoFile.addEventListener('change', event => selectConcertVideo(event.currentTarget));
   concertVideo.addEventListener('error', () => {
     videoError.textContent = '浏览器无法播放这段视频，请更换文件。';
     videoError.hidden = false;

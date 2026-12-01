@@ -478,21 +478,66 @@ button:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-
   clip-path: polygon(0 0, 35% 0, 35% 14%, 65% 14%, 65% 0, 100% 0, 100% 35%, 86% 35%, 86% 65%, 100% 65%, 100% 100%, 65% 100%, 65% 86%, 35% 86%, 35% 100%, 0 100%, 0 65%, 14% 65%, 14% 35%, 0 35%);
 }
 .concert-empty { margin: 0; padding: 10px; color: var(--readable-muted); font: .95rem/1.4 var(--song); }
-.concert-toolbar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 5px 13px; margin-top: 10px; }
+.media-toolbar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 5px 13px; margin-top: 10px; }
 .concert-views button { min-height: 44px; }
 .concert-uploads { display: flex; flex-wrap: wrap; gap: 7px; }
 .concert-upload { display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-height: 44px; padding: 4px 11px; border: 1px solid var(--control-line); background: var(--paper-panel); color: var(--ink); font-size: .875rem; }
 .concert-upload:hover { background: var(--paper-raised); }
 .concert-upload .player-play-symbol { width: 8px; height: 9px; }
-.media-concert .media-actions:not(:has(> :not([hidden]))) { display: none; }
+.media-options { position: relative; margin-inline-start: auto; }
+.media-options-trigger {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+  padding-inline: 8px;
+  border: 0;
+  background: transparent;
+  cursor: pointer;
+  touch-action: manipulation;
+  color: var(--readable-muted);
+  font-size: .875rem;
+}
+.media-options-trigger:hover, .media-options-trigger[aria-expanded='true'] { color: var(--ink); background: var(--paper-panel); }
+.media-options-dots {
+  width: 3px;
+  height: 3px;
+  margin-inline: 5px;
+  border-radius: 50%;
+  background: currentColor;
+  box-shadow: -5px 0 currentColor, 5px 0 currentColor;
+}
+.media-options-list {
+  position: absolute;
+  z-index: 4;
+  inset: calc(100% + 3px) 0 auto auto;
+  min-width: 124px;
+  padding: 4px;
+  border: 1px solid var(--border);
+  background: var(--rule-grain), var(--paper);
+  box-shadow: 1px 4px 12px var(--paper-shadow);
+}
+.media-options[data-open-up] .media-options-list { inset: auto 0 calc(100% + 3px) auto; }
+.media-options-list button {
+  display: block;
+  width: 100%;
+  min-height: 44px;
+  padding: 4px 10px;
+  border: 0;
+  background: transparent;
+  color: var(--ink);
+  text-align: start;
+  touch-action: manipulation;
+  white-space: nowrap;
+  font-size: .875rem;
+}
+.media-options-list button:is(:hover, :focus-visible) { background: var(--paper-panel); }
 .media-concert:not([data-has-video='true']) .cover-tag { display: none; }
-.media-actions { display: flex; flex-wrap: wrap; gap: 6px 10px; margin-top: 8px; }
 .media-action { display: inline-flex; align-items: center; min-height: 40px; padding: 2px 4px; border-bottom: 1px solid var(--ink-faint); color: var(--ink); font-size: .875rem; }
 .media-action:hover { background: var(--paper); }
 .cover-avatar:has(#avatar-file:focus-visible) .avatar-picker,
 .media-concert:has(#cover-file:focus-visible) #cover-label,
 .media-concert:has(#concert-video-file:focus-visible) #concert-video-label,
-.media-concert:has(#concert-replace-file:focus-visible) #replace-concert-photo,
 .media-musical:has(#musical-file:focus-visible) label[for='musical-file'],
 .archive-dialog:has(#day-poster-file:focus-visible) [for='day-poster-file'],
 .archive-dialog:has(#day-live-file:focus-visible) [for='day-live-file'],
@@ -533,8 +578,7 @@ button:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-
   background: var(--rule-grain), var(--paper-recessed);
 }
 .memory-action { padding: 4px 5px; background: var(--paper-wash, var(--paper)); color: var(--ink); font-size: .8125rem; text-align: center; }
-.memory-main:has(#musical-image:not([hidden])) .memory-action, .musical-photo-actions { display: none; }
-.media-musical:has(#musical-image:not([hidden])) .musical-photo-actions { display: flex; }
+.memory-main:has(#musical-image:not([hidden])) .memory-action { display: none; }
 .memory-stub { grid-area: 1 / 2; position: relative; min-width: 0; border-left: 1px dashed var(--ink-faint); background: var(--paper-panel); pointer-events: none; }
 .memory-barcode {
   position: absolute;
