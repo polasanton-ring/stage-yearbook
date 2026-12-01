@@ -29,13 +29,14 @@
   --border: #c9bdaa;
   --readable-muted: #6b5e53;
   --paper-shadow: #40352914;
+  --paper-grain: #40352908;
   --projection: #211c18;
   --dialog-scrim: #211c18a8;
   --pen: 'Pinyon Script', 'Snell Roundhand', 'Segoe Script', cursive;
   --display: 'Bodoni Moda', 'Bodoni MT', Didot, 'Noto Serif SC', SimSun, serif;
   --song: 'Noto Serif SC', 'Songti SC', SimSun, serif;
   --sans: Inter, 'Helvetica Neue', system-ui, 'Microsoft YaHei', sans-serif;
-  --rule-grain: repeating-linear-gradient(0deg, var(--paper-shadow) 0 .25px, transparent .25px 5px);
+  --rule-grain: repeating-linear-gradient(0deg, var(--paper-grain) 0 .25px, transparent .25px 5px);
   background: var(--background);
   color: var(--ink);
   font: 16px/1.5 var(--sans);
@@ -638,6 +639,7 @@ button:focus-visible, input:focus-visible, select:focus-visible, summary:focus-v
 }
 @media (max-width: 650px) {
   .yearbook { width: calc(100% - 20px); margin-top: 40px; }
+  .cover-stage::before { right: -2px; }
   .profile { grid-template-columns: minmax(0, 1fr); min-height: 0; gap: 8px; padding: 36px 24px 56px; }
   .cover-title { gap: 7px; font-size: clamp(3.55rem, 15vw, 6rem); }
   .cover-caption { margin-top: 12px; font-size: .9rem; }
